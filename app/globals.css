@@ -1,0 +1,20 @@
+@import "tailwindcss";
+
+/* Design language from CLAUDE.md. Light only: no dark mode, no gradients. */
+@theme inline {
+  --font-sans: var(--font-inter);
+  --color-page: #f9fafb;
+  --color-teal: #1d9e75;
+  --color-success-bg: #d1fae5;
+  --color-success: #065f46;
+  --color-warning-bg: #fffbeb;
+  --color-warning-border: #fde68a;
+  --color-warning: #92400e;
+  --color-danger-bg: #fee2e2;
+  --color-danger: #991b1b;
+}
+
+body {
+  background: var(--color-page);
+  color: #111827;
+}

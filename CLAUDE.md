@@ -22,7 +22,7 @@ One language (TypeScript), one backend service (Supabase), one deploy target (Ve
 
 | Layer | Technology | Free tier |
 |-------|-----------|-----------|
-| Framework | Next.js 14 App Router, TypeScript strict mode | — |
+| Framework | Next.js 16 App Router, React 19, TypeScript strict mode | — |
 | Styling | Tailwind CSS | — |
 | Backend | Next.js API routes (Node.js runtime), no separate server | — |
 | Hosting | Vercel Hobby | Free, non-commercial use only |
@@ -43,7 +43,9 @@ One language (TypeScript), one backend service (Supabase), one deploy target (Ve
 | Drug pricing | CMS NADAC (data.medicaid.gov) | Free, no key |
 | Pharmacy pricing | GoodRx API (applied, pending) | — |
 | Map | Leaflet + `react-leaflet` with OpenStreetMap tiles | Free, no key |
-| Pharmacy locations | OpenStreetMap Overpass API (`amenity=pharmacy`) | Free, no key |
+| Mobile app | Installable PWA (`app/manifest.ts`, icons in `public/` + `app/apple-icon.png`). Same code as web. | Free, no app store |
+| Pharmacy locations | OpenStreetMap Overpass API (`amenity=pharmacy` + `healthcare=pharmacy`) | Free, no key |
+| ZIP → location | OpenStreetMap Nominatim (`postalcode=`, 1 req/s policy, cached 30 days) | Free, no key |
 
 Why no Prisma: Prisma connects as a Postgres role that bypasses RLS. supabase-js runs queries as the
 logged-in user, so RLS actually enforces "users see only their own rows".
@@ -61,11 +63,11 @@ If a model call 404s, check https://ai.google.dev/gemini-api/docs/models and htt
 ```
 medagent/
 ├── app/                          # Next.js App Router
-│   ├── (auth)/                   # login, signup, auth/callback
-│   ├── (dashboard)/              # Protected routes
-│   │   ├── page.tsx              # Home / search page
-│   │   └── results/
-│   │       └── page.tsx          # Results page
+│   ├── page.tsx                  # Home / search page (public)
+│   ├── login/                    # Login + signup form, server actions
+│   ├── auth/callback/route.ts    # Email confirmation landing
+│   ├── dashboard/page.tsx        # Protected
+│   ├── results/page.tsx          # Protected — results page
 │   └── api/
 │       ├── chat/route.ts         # Streaming chat endpoint
 │       ├── eob/route.ts          # EOB parse endpoint (upload goes straight to Storage)
@@ -85,7 +87,8 @@ medagent/
 │   │   └── PharmacyService.ts    # Pharmacy search and ranking
 │   ├── supabase/
 │   │   ├── server.ts             # Server client (user session, RLS applies)
-│   │   └── client.ts             # Browser client
+│   │   ├── client.ts             # Browser client (direct-to-Storage uploads)
+│   │   └── admin.ts              # Secret-key client + cached() — server-only tables only
 │   └── ai/
 │       ├── gemini.ts             # Gemini client
 │       ├── groq.ts               # Groq client
@@ -100,7 +103,7 @@ medagent/
 │   └── migrations/               # SQL schema + RLS policies
 ├── types/
 │   └── index.ts                  # All shared TypeScript types
-└── middleware.ts                 # Refreshes Supabase session, protects dashboard routes
+└── proxy.ts                      # Next 16 name for middleware: refreshes session, guards /dashboard + /results
 ```
 
 ---
@@ -203,32 +206,43 @@ File: `lib/services/DiagnosisEngine.ts`
 
 This is pure TypeScript business logic. No AI, no API calls. Just rules.
 
-Input: `{ eob: EOBData, drug: DrugData, pharmacy: PharmacyData, quotedPrice: number }`
-Output: `{ reasons: DiagnosisReason[], expectedPrice: number, actualPrice: number, explanation: string }`
-
-The 8 reasons in order of likelihood:
+API: `diagnose(input): Diagnosis` and `expectedPrice(input): number | null`.
 
 ```typescript
-enum DiagnosisReason {
-  DEDUCTIBLE_NOT_MET = 'DEDUCTIBLE_NOT_MET',       // Most common. Deductible not reached yet.
-  WRONG_NETWORK = 'WRONG_NETWORK',                   // Pharmacy out of plan network.
-  DAW_CODE = 'DAW_CODE',                             // Dispense as Written blocks generic.
-  PRIOR_AUTH = 'PRIOR_AUTH',                         // Prior authorization required.
-  STEP_THERAPY = 'STEP_THERAPY',                     // Must try cheaper drug first.
-  NO_COUPON = 'NO_COUPON',                           // Manufacturer coupon not applied.
-  SPECIALTY_RX = 'SPECIALTY_RX',                     // Specialty drug different rules.
-  ACCUMULATOR_ADJUSTER = 'ACCUMULATOR_ADJUSTER',     // Copay assistance not counting to deductible.
+DiagnosisInput = {
+  eob: { deductibleTotal, deductibleMet, oopMax, oopMet, formularyTier, planName }   // all nullable (from EOB)
+  drug: { name, rxcui, cashPrice, isBrand, genericCashPrice: number | null, isSpecialty }  // from DrugPricingService
+  pharmacy: { name, inNetwork: boolean | null }    // null = unknown
+  copay: number | null                              // flat copay on the insurance card (user enters)
+  quotedPrice: number                               // what the pharmacy asked for
+  copayAssistance?: { used, deductibleMetBefore }   // for the accumulator rule
 }
+Diagnosis = { reasons, findings: { reason, certainty: 'confirmed'|'possible', detail, action }[],
+              expectedPrice: number | null, actualPrice, overcharge: number | null, diagnosis: string, actionItems: string[] }
 ```
 
-Deductible logic (most important):
-```typescript
-if (eob.deductibleMet < eob.deductibleTotal) {
-  const remaining = eob.deductibleTotal - eob.deductibleMet
-  const expectedCost = Math.min(drug.cashPrice, remaining)
-  reasons.push(DEDUCTIBLE_NOT_MET)
-}
-```
+`DiagnosisReason` is a const object (same names/values as an enum), always reported in this order:
+
+| # | Reason | Rule | Certainty |
+|---|--------|------|-----------|
+| 1 | DEDUCTIBLE_NOT_MET | deductibleMet < deductibleTotal | confirmed |
+| 2 | WRONG_NETWORK | pharmacy.inNetwork === false | confirmed |
+| 3 | DAW_CODE | brand with a cheaper generic, and quote is closer to the brand price | possible |
+| 4 | PRIOR_AUTH | quote ≥ 90% of cash price, deductible not the cause, in network, above expected → claim likely rejected | possible |
+| 5 | STEP_THERAPY | same as 4, and the drug is brand or specialty | possible |
+| 6 | NO_COUPON | quote > cash price (+ tolerance) → paying cash is cheaper | confirmed |
+| 7 | SPECIALTY_RX | drug.isSpecialty | confirmed |
+| 8 | ACCUMULATOR_ADJUSTER | copay assistance used, but deductibleMet didn't increase since the earlier EOB | possible |
+
+Expected price (what the patient should pay if the plan works correctly):
+- Deductible not met: full price if it fits in the remaining deductible, else remaining deductible + copay
+  (the spec's `Math.min(cashPrice, remaining)`, plus the copay on the part above the deductible).
+- Deductible met: `min(copay, price)`. Unknown copay and deductible → `null` (UI asks for them).
+- Always capped by what's left of the out-of-pocket max (so $0 once it's reached).
+- "Above" means more than `max($1, 5%)` over, so rounding never triggers a finding.
+
+Tests: `DiagnosisEngine.test.ts` — 26 tests (each reason alone, expected price, combinations, determinism).
+Mutation-checked: breaking any rule fails at least one test.
 
 **Never use AI for the diagnosis logic. It must be deterministic and testable.**
 
@@ -271,30 +285,58 @@ The RAG system answers general insurance questions. It is separate from the diag
 
 File: `lib/services/DrugPricingService.ts`
 
-All pricing calls go through this interface. This means if GoodRx API access is denied or changes, only this file needs to change — nothing else in the codebase.
+All pricing calls go through this module (server-only). If GoodRx is approved, only this file changes.
 
 ```typescript
-interface DrugPricingService {
-  getPrice(drugName: string, zipCode: string, insurancePlan: string): Promise<{
-    cashPrice: number
-    insurancePrice: number
-    coupons: Coupon[]
-    genericAlternatives: Drug[]
-    source: 'NADAC' | 'GOODRX' | 'RXNORM'
-  }>
-}
+lookupDrug(name: string, quantity = 30): Promise<DrugLookup | null>
+// DrugLookup = { rxcui, genericName, brandNames, quantity, dispensingFee, asOf, source: 'NADAC',
+//   products: { description, isBrand, pricingUnit, unitCost, estimatedCashPrice, isSpecialty }[] }
 ```
+Exposed to the UI as `GET /api/drugs?name=&quantity=` (auth required, writes `DRUG_SEARCH` audit row).
 
-Priority order:
-1. GoodRx API (if approved and available)
-2. CMS NADAC (always available, free, slightly less granular)
-3. RxNorm for drug normalization before any price lookup
+How it works:
+1. RxNorm normalizes any input (brand, generic, small typo via `approximateTerm`) to the generic ingredient.
+   Brand names come from the ingredient's SBD products, skipping combinations ("a / b" — e.g. Caduet).
+   ponytail: single-ingredient drugs only.
+2. NADAC: newest yearly dataset + latest weekly snapshot; one `like 'NAME%'` query for the generic + up to 10 brands.
+   NDCs grouped by description, median per-unit cost. Generics listed first.
+3. `estimatedCashPrice = unitCost × quantity + DISPENSING_FEE ($10.50)` — an estimate, labelled as such in the UI.
+4. `isSpecialty` = unitCost × quantity > $950 (CMS Part D specialty threshold; assumes a 30-day fill).
 
-API base URLs (constants in code, not env vars):
-- RxNorm: `https://rxnav.nlm.nih.gov/REST`
-- NADAC: `https://data.medicaid.gov/api/1/datastore/query/`
+Not built yet (spec'd originally): insurance price, coupons, zip-code pricing — need GoodRx. Priority stays:
+GoodRx (when approved) → NADAC → RxNorm for normalization.
 
-Results are cached in `api_cache` (prices 6h, RxNorm 24h).
+Cache (`api_cache`, via `cached()` in `lib/supabase/admin.ts`): `rxnorm:<query>` 24h, `nadac:<generic>` 6h,
+`nadac:latest` 6h. Uncached lookups take 5–10s (NADAC API is slow); cached ~0.6s.
+
+Verified in Phase 0 (2026-10-04):
+- RxNorm: `rxcui.json?name=lipitor` → 153165; `rxcui/153165/related.json?tty=IN` → atorvastatin (83367).
+- NADAC is **one dataset per year**. 2026 = `fbb83258-11c7-47f5-8b18-5f8e79f7e704`. Look it up via
+  `https://data.medicaid.gov/api/1/search?fulltext=NADAC%20<year>`; query `.../datastore/query/<id>/0`
+  with `conditions[0][property]=ndc_description`, `operator=like`, value `ATORVASTATIN%`.
+- NADAC is **pharmacy acquisition cost per unit** (atorvastatin 20mg = $0.028/tablet), not the retail
+  cash price a patient pays. Never show it as "cash price" without a markup or a clear label.
+- Overpass returned only 2 pharmacies within 2 km of USC — OSM pharmacy coverage is thin in places.
+
+## PharmacyService — nearby pharmacies (Phase 5)
+
+File: `lib/services/PharmacyService.ts` (server-only), exposed as `GET /api/pharmacies?lat=&lng=` or `?zip=`
+(+ optional `radiusKm`, 1–25, default 5). Auth required.
+
+- `findPharmacies(origin, radiusKm)` → `Pharmacy[]` sorted by distance:
+  `{ id, name, lat, lng, distanceKm, address, phone, openingHours (raw OSM), driveThrough }`.
+- Privacy: Overpass only sees the location rounded to a ~1 km grid cell; we search radius + 1 km around the
+  cell and filter by exact distance locally. Cached per cell 24h (`osm-pharmacies:<cell>:<m>`).
+- overpass-api.de sometimes returns 504 when busy: 3 attempts, 12s timeout each, 1.5s/3s backoff. Public mirrors
+  (kumi.systems, private.coffee) were tested and took minutes or failed — don't add them back. On total failure
+  the API returns 502 and the UI says "try again shortly".
+- Network status (in/out of the user's plan) is NOT known from OSM → `inNetwork: null` for DiagnosisEngine
+  until insurer data or GoodRx is available. Ranking is distance only (no per-pharmacy prices yet).
+- OSM data can be stale (e.g. Rite Aid locations still listed after the 2025 closures). Don't hardcode fixes.
+- UI: `components/pharmacy/PharmacyFinder.tsx` ("Use my location" or ZIP → map + list, Directions = Google Maps
+  link, Call = `tel:`), `components/map/PharmacyMap.tsx` (Leaflet, client-only via `next/dynamic` `ssr:false`,
+  CircleMarkers so no marker image assets). Geolocation needs HTTPS on real phones (localhost is exempt).
+- Tier 1 says "pharmacy map (3 nearby)" — not gated yet; all results within the radius are shown.
 
 ---
 
@@ -313,11 +355,25 @@ Storage (raw EOB PDF) → text extraction → deterministic field parser → str
 Raw EOB text contains: patient name, member ID, SSN sometimes, provider names, diagnosis codes. None of this should ever be in an LLM prompt.
 
 The correct flow:
-1. Browser uploads the PDF directly to the private `eobs` bucket via a signed upload URL (never through our server)
-2. Server downloads it and extracts text with `unpdf`, in memory only
-3. A deterministic parser (regex / label matching, no LLM) pulls out only: plan_name, deductible_total,
-   deductible_met, oop_max, oop_met, formulary_tier, plan_year. Validate with Zod.
+1. Browser uploads the PDF directly to `eobs/{user_id}/{uuid}.pdf` with the user's session (Storage RLS
+   enforces the folder). Never through our server.
+2. `POST /api/eob {storagePath}` downloads it as the user and extracts text with `unpdf`, in memory only
+3. `lib/services/EOBParser.ts` (deterministic rules, no LLM) pulls out only: plan_name, deductible_total,
+   deductible_met, oop_max, oop_met, formulary_tier, plan_year. Validate with Zod. Row saved + `EOB_WRITE` audit.
 4. Raw text is discarded. Only those structured fields are saved or sent to Gemini/Groq.
+5. The user reviews the fields in `components/search/EOBUpload.tsx`, fills in any the parser missed, and
+   `PATCH /api/eob {id, fields}` saves them (+ another `EOB_WRITE` audit). User confirmation is the fallback
+   for layouts the parser doesn't know — never an LLM.
+
+EOB parser coverage (public sample EOBs, downloaded to the git-ignored `samples/eob/`):
+- Read correctly: BCBS sentence layout, CDPHP limit/YTD table, HealthSmart label-after-numbers, CareSource
+  progress bars, Medicare Part D CMS model (BCBS NC). Add a rule in `DEDUCTIBLE_RULES` / `OOP_RULES` + a test per new layout.
+- Not readable: image-only PDFs (Kaiser sample) — no OCR; user enters fields manually.
+- Plan name is only auto-found for Medicare-style "Name (HMO|PPO|PDP…)"; formulary tier is never on the plan
+  level (it is per drug) so it stays null here. Plan year = most frequent 20xx year (heuristic, user can fix).
+
+`audit_log.user_id` has no ON DELETE CASCADE, so deleting a user requires deleting their audit rows first
+(secret key) — decide retention policy before Phase 11.
 
 ---
 
@@ -391,7 +447,8 @@ Day 1 launch: Tier 1 + Tier 2 only. Build Tier 3 and 4 after first 500 users.
 | `/` | Home page — search bar, recent checks, pharmacy map preview |
 | `/results` | Results page — pharmacy ranking, map, chat panel, pharmacy modal |
 | `/dashboard` | User dashboard — search history, saved EOBs, total savings |
-| `/login`, `/signup` | Supabase Auth forms |
+| `/login` | Supabase Auth form (log in + sign up) |
+| `/auth/callback` | Email confirmation landing |
 | `/api/chat` | Streaming chat endpoint (POST) |
 | `/api/eob` | EOB parse endpoint (POST) |
 | `/api/drugs` | Drug lookup and price check (GET) |
@@ -412,6 +469,9 @@ Every API route calls `supabase.auth.getUser()` first and returns 401 if there i
 - Warning: `#FFFBEB` background, `#FDE68A` border, `#92400E` text
 - Danger: `#FEE2E2` background, `#991B1B` text
 - No dark backgrounds, no gradients, no heavy shadows
+- Mobile-first (the app is also installed on phones as a PWA): design at 375px wide first, `sm:` for wider;
+  inputs `text-base` (≥16px, or iOS zooms in); buttons/inputs at least `h-11` (44px tap target);
+  stack controls vertically on mobile; no horizontal scrolling
 
 Results page layout: three columns — pharmacy ranking list (280px) | map (fills remaining) | chat panel (340px)
 
@@ -431,6 +491,8 @@ Results page layout: three columns — pharmacy ranking list (280px) | map (fill
 - Never add a paid service — everything must stay on free tiers
 - Never build Tier 3 or 4 features before Tier 1 and 2 are working
 - Never skip writing unit tests for DiagnosisEngine — it is the core product
+- Never deploy without `npm audit --omit=dev` showing 0 vulnerabilities; never run `npm audit fix --force`
+  (it downgrades eslint-config-next to 14). Minimum safe versions: next ≥ 16.3.8, react ≥ 19.2.4.
 
 ---
 
@@ -438,12 +500,17 @@ Results page layout: three columns — pharmacy ranking list (280px) | map (fill
 
 Update this section as you build:
 
-- [ ] Phase 0 — Data validation (RxNorm, NADAC, Gemini, Overpass, pgvector)
-- [ ] Phase 1 — Project setup (Next.js, Supabase DB + Auth + Storage, migrations, RLS)
-- [ ] Phase 2 — EOB extraction pipeline
-- [ ] Phase 3 — Drug pricing data layer
-- [ ] Phase 4 — Diagnosis engine + unit tests
-- [ ] Phase 5 — Pharmacy map (Leaflet + OSM + Overpass)
+- [x] Phase 0 — Data validation (RxNorm, NADAC, Gemini chat + 768-dim embeddings, Overpass, Supabase keys)
+- [x] Phase 1 — Project setup (Next.js, Supabase DB + Auth + Storage, migrations, RLS)
+  - [x] Next.js 16 scaffold, Supabase auth (email/password), proxy.ts, login/dashboard pages
+  - [x] Applied `20261004000000_init.sql` (via SQL Editor). pgvector round-trip OK (deductible query → deductible chunk, 0.73);
+        logged-out publishable key reads nothing from any table and can't call match_knowledge; `eobs` bucket private
+  - [x] Google sign-in (Google Cloud project "MedAgent", OAuth consent in Testing mode — only listed
+        test users can sign in; switch to "In production" before beta, no verification needed for email/profile scopes)
+- [x] Phase 2 — EOB extraction pipeline (upload → parse → review/edit → save; 8 parser tests; e2e verified incl. RLS)
+- [x] Phase 3 — Drug pricing data layer (RxNorm + NADAC + cache, `/api/drugs`, DrugSearch UI, PWA; 4 tests; e2e verified)
+- [x] Phase 4 — Diagnosis engine + unit tests (26 tests; not wired to UI yet — Phase 7 results page uses it)
+- [x] Phase 5 — Pharmacy map (Leaflet + OSM + Overpass; 5 tests; verified in headless Chrome at 390px and 1280px)
 - [ ] Phase 6 — Home page UI
 - [ ] Phase 7 — Results page UI (3-column layout)
 - [ ] Phase 8 — RAG pipeline (pgvector + Gemini embeddings)
@@ -470,3 +537,5 @@ MedAgent is the only tool that combines insurance intelligence + consumer UX + A
 
 *Last updated: 2026-09-25 — moved to all-free stack (Supabase Auth/Storage, no Prisma, no Python, OSM maps, current Gemini/Groq models)*
 *If this file and the code disagree, this file is wrong — update this file to match the code and note the discrepancy.*
+
+@AGENTS.md
