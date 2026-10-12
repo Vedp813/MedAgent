@@ -1,11 +1,10 @@
 "use client";
 
 import { useState } from "react";
+import { strengthOf } from "@/lib/drugs";
 import type { DrugLookup, DrugProduct } from "@/lib/services/DrugPricingService";
 
 const money = (n: number) => n.toLocaleString("en-US", { style: "currency", currency: "USD" });
-// "LIPITOR 20 MG TABLET" and "ATORVASTATIN 20 MG TABLET" → both "20 MG TABLET"
-const strength = (description: string) => description.match(/\d.*$/)?.[0] ?? description;
 
 export default function DrugSearch() {
   const [result, setResult] = useState<DrugLookup | null>(null);
@@ -26,7 +25,7 @@ export default function DrugSearch() {
   }
 
   const genericFor = (brand: DrugProduct) =>
-    result?.products.find((p) => !p.isBrand && strength(p.description) === strength(brand.description));
+    result?.products.find((p) => !p.isBrand && strengthOf(p.description) === strengthOf(brand.description));
 
   return (
     <section className="space-y-4">

@@ -32,8 +32,8 @@ One language (TypeScript), one backend service (Supabase), one deploy target (Ve
 | Auth | Supabase Auth (email/password, Google OAuth) | 50,000 monthly active users |
 | File storage | Supabase Storage, private `eobs` bucket | 1 GB |
 | Vector store | Supabase pgvector | Shares the 500 MB DB |
-| Primary LLM | Gemini API, model `gemini-flash-latest` via `@google/genai` | Rate-limited free tier |
-| Fallback LLM | Groq API, model `openai/gpt-oss-20b` via `groq-sdk` | ~30 RPM, 1,000 req/day |
+| Primary LLM | Gemini API, `gemini-flash-lite-latest` → `gemini-flash-latest` fallback, via `@google/genai` | Rate-limited free tier (short per-minute limits) |
+| Fallback LLM | Groq API, model `openai/gpt-oss-20b` via `groq-sdk` — optional, used only if `GROQ_API_KEY` is set | ~30 RPM, 1,000 req/day |
 | Embeddings | Gemini `gemini-embedding-001`, 768 dimensions | Free tier |
 | RAG | Plain TypeScript: chunk → embed → pgvector similarity search. No framework. | — |
 | PDF text | `unpdf` | — |
@@ -63,11 +63,15 @@ If a model call 404s, check https://ai.google.dev/gemini-api/docs/models and htt
 ```
 medagent/
 ├── app/                          # Next.js App Router
-│   ├── page.tsx                  # Home / search page (public)
+│   ├── page.tsx                  # Home: price-check form (public, plain GET form → /results)
 │   ├── login/                    # Login + signup form, server actions
 │   ├── auth/callback/route.ts    # Email confirmation landing
 │   ├── dashboard/page.tsx        # Protected
-│   ├── results/page.tsx          # Protected — results page
+│   ├── results/                  # Protected — results page
+│   │   ├── page.tsx              # Layout + two <Suspense> streams
+│   │   ├── params.ts             # CheckParams (zod) for /results?drug=&quoted=&qty=&copay=&zip=&product=
+│   │   ├── Diagnosis.tsx         # lookupDrug → strength picker → latest EOB → diagnose()
+│   │   └── NearbyPharmacies.tsx  # ZIP → PharmacyFinder pre-loaded
 │   └── api/
 │       ├── chat/route.ts         # Streaming chat endpoint
 │       ├── eob/route.ts          # EOB parse endpoint (upload goes straight to Storage)
@@ -76,14 +80,15 @@ medagent/
 ├── components/
 │   ├── search/                   # Home page search bar components
 │   ├── map/                      # Map and pharmacy pin components
-│   ├── chat/                     # Chat panel components
+│   ├── chat/                     # ChatPanel.tsx — streaming chat UI
 │   ├── pharmacy/                 # Pharmacy card and modal components
-│   └── ui/                       # Shared UI components
+│   └── ui/                       # Shared UI components (Notice)
 ├── lib/
 │   ├── services/
 │   │   ├── DrugPricingService.ts # Abstraction over all pricing APIs
 │   │   ├── DiagnosisEngine.ts    # 8-reason diagnosis logic
 │   │   ├── EOBParser.ts          # EOB extraction pipeline
+│   │   ├── PriceCheck.ts         # latestPlan() + diagnoseProduct(): glue for /results and the chat tool
 │   │   └── PharmacyService.ts    # Pharmacy search and ranking
 │   ├── supabase/
 │   │   ├── server.ts             # Server client (user session, RLS applies)
@@ -92,17 +97,19 @@ medagent/
 │   └── ai/
 │       ├── gemini.ts             # Gemini client
 │       ├── groq.ts               # Groq client
-│       └── rag.ts                # RAG retrieval
+│       ├── chunk.ts              # chunkText() — pure, tested
+│       ├── rag.ts                # retrieveContext(), answerQuestion() (cached), complete() with fallbacks
+│       ├── tools.ts              # chat tools: Zod schema = Gemini declaration + argument validation
+│       └── chat.ts               # runChat(): streaming Gemini tool loop, fallback to answerQuestion
 ├── scripts/
-│   └── ingest.ts                 # RAG document ingestion (run manually)
-├── documents/                    # Source documents for RAG
-│   ├── cms/                      # CMS glossary, SBC template
-│   ├── fda/                      # OpenFDA drug labels
-│   └── insurance/                # Insurer SBC PDFs
+│   └── ingest.ts                 # RAG ingestion: `npm run ingest` (`-- --dry` to preview). Runs on plain Node.
+├── documents/
+│   └── sources.json              # RAG corpus: [{title, url}] — PDFs are downloaded at ingest, not stored in git
 ├── supabase/
-│   └── migrations/               # SQL schema + RLS policies
-├── types/
-│   └── index.ts                  # All shared TypeScript types
+│   └── migrations/               # 20261004000000_init.sql, 20261011000000_hardening.sql — run in order in the SQL Editor
+├── lib/tiers.ts                  # Free vs Plus: tierOf(), currentTier(), limitPharmacies(), PLUS_FEATURES
+├── lib/redact.ts                 # redactPII(): SSN / email / phone / member ID out of chat messages
+├── scripts/plan.ts               # `npm run plan -- <email> plus|free`, `npm run plan -- --waitlist`
 └── proxy.ts                      # Next 16 name for middleware: refreshes session, guards /dashboard + /results
 ```
 
@@ -164,7 +171,8 @@ create table chat_messages (
 create table audit_log (
   id          uuid primary key default gen_random_uuid(),
   user_id     uuid not null default auth.uid() references auth.users,
-  action      text not null,              -- 'EOB_READ', 'EOB_WRITE', 'DRUG_SEARCH' etc
+  action      text not null,              -- EOB_READ, EOB_WRITE, EOB_FILE_DELETE, DRUG_SEARCH, CHAT_MESSAGE,
+                                          -- ACCOUNT_EXPORT, ACCOUNT_DELETE (KNOWLEDGE_QA: Phase 8 only)
   resource_id uuid,
   ip_address  text,
   created_at  timestamptz not null default now()
@@ -190,10 +198,12 @@ create index on insurance_knowledge using hnsw (embedding vector_cosine_ops);
 **RLS rules — must exist on every table:**
 - `alter table <t> enable row level security;` on every table above, no exceptions
 - User tables (`drug_searches`, `eob_documents`, `chat_sessions`, `chat_messages`): select/insert/update/delete only where `user_id = auth.uid()`
-- `audit_log` is append-only: select + insert policies only, no update or delete
+- `audit_log` is append-only: select + insert policies only, no update or delete. After the hardening migration,
+  `user_id` is nullable with `on delete set null`, so deleting an account keeps its audit history.
 - `api_cache`, `insurance_knowledge`: no policies (service-role only)
-- Storage bucket `eobs` is private. Policy: users can read/write only objects under their own folder,
-  `(storage.foldername(name))[1] = auth.uid()::text`. Upload path: `{user_id}/{uuid}.pdf`
+- Storage bucket `eobs` is private. Users read/delete only their own folder,
+  `(storage.foldername(name))[1] = auth.uid()::text`; insert additionally requires `app_metadata.plan = 'plus'`
+  (hardening migration). Upload path: `{user_id}/{uuid}.pdf`. Files are deleted right after parsing.
 
 The secret key bypasses RLS. Use it only in server code for `api_cache`, `insurance_knowledge`
 and `scripts/ingest.ts` — never for user data, never in the browser.
@@ -227,7 +237,7 @@ Diagnosis = { reasons, findings: { reason, certainty: 'confirmed'|'possible', de
 |---|--------|------|-----------|
 | 1 | DEDUCTIBLE_NOT_MET | deductibleMet < deductibleTotal | confirmed |
 | 2 | WRONG_NETWORK | pharmacy.inNetwork === false | confirmed |
-| 3 | DAW_CODE | brand with a cheaper generic, and quote is closer to the brand price | possible |
+| 3 | DAW_CODE | the dispensed drug is a brand and a cheaper same-strength generic exists (user picks the product from their label) | possible |
 | 4 | PRIOR_AUTH | quote ≥ 90% of cash price, deductible not the cause, in network, above expected → claim likely rejected | possible |
 | 5 | STEP_THERAPY | same as 4, and the drug is brand or specialty | possible |
 | 6 | NO_COUPON | quote > cash price (+ tolerance) → paying cash is cheaper | confirmed |
@@ -241,7 +251,11 @@ Expected price (what the patient should pay if the plan works correctly):
 - Always capped by what's left of the out-of-pocket max (so $0 once it's reached).
 - "Above" means more than `max($1, 5%)` over, so rounding never triggers a finding.
 
-Tests: `DiagnosisEngine.test.ts` — 26 tests (each reason alone, expected price, combinations, determinism).
+- Quote more than tolerance *below* the expected price → the diagnosis says it's below our estimate (the plan's
+  negotiated price is probably lower than our list-based estimate). Never call that a "match".
+
+Tests: `DiagnosisEngine.test.ts` — 27 tests (each reason alone, expected price, combinations, determinism, and the
+real brand-Lipitor case found in browser testing: $250 charged vs $582.68 estimate).
 Mutation-checked: breaking any rule fails at least one test.
 
 **Never use AI for the diagnosis logic. It must be deterministic and testable.**
@@ -266,20 +280,65 @@ The RAG system answers general insurance questions. It is separate from the diag
 - The diagnosis itself (use DiagnosisEngine)
 
 **How it works (plain TypeScript, no framework):**
-1. `scripts/ingest.ts` — read files in `documents/`, extract text with `unpdf`, split into ~500-token
-   chunks (~2,000 chars) with ~50-token (~200 char) overlap, embed with `gemini-embedding-001`
-   (`taskType: RETRIEVAL_DOCUMENT`, 768 dims), insert into `insurance_knowledge`.
-2. `lib/ai/rag.ts` — embed the question (`taskType: RETRIEVAL_QUERY`), call a `match_knowledge`
-   Postgres function via `supabase.rpc`, return the top 5 chunks.
+1. `npm run ingest` (`scripts/ingest.ts`) — for each `documents/sources.json` entry: download the PDF, extract text
+   with `unpdf`, `chunkText()` into ~2,000-char chunks with ~200-char overlap (cut at sentence ends), embed with
+   `gemini-embedding-001` (`RETRIEVAL_DOCUMENT`, 768 dims, batches of 50, retry on 429), then replace that
+   document's rows in `insurance_knowledge` (old rows deleted only after all chunks embedded). Re-runnable.
+   Runs with `node --experimental-strip-types`, hence relative `.ts` imports and `allowImportingTsExtensions`.
+2. `lib/ai/rag.ts` `retrieveContext()` — embed the question (`RETRIEVAL_QUERY`), `match_knowledge` via the secret-key
+   client, keep the top 5 with cosine similarity ≥ 0.6. Calibrated 2026-10-10: insurance questions scored
+   0.656–0.758, off-topic ones (weather, recipes, "write a poem") 0.477–0.504. Nothing above 0.6 → fixed
+   "I couldn't find that" answer, no LLM call (this also blocks "ignore your instructions" style prompts).
+3. `answerQuestion()` — numbered passages → LLM told to answer only from them, cite every sentence `[n]`,
+   plain text, <120 words. Sources = the passages it cited; if it cited none, one entry per document it was given.
+   Answers cached in `api_cache` 7 days under `qa:v<PROMPT_VERSION>:<normalized question>` — bump
+   `PROMPT_VERSION` when the prompt or retrieval changes.
+4. Since Phase 9 the knowledge base is reached through the chat: the `search_insurance_knowledge` tool calls
+   `retrieveContext()`, and `answerQuestion()` is the chat's fallback when Gemini is down. (The Phase 8
+   single-question `/api/chat` and `AskBox` were replaced by the chat below.)
 
-**Source documents for RAG corpus:**
-1. CMS uniform glossary — https://www.cms.gov/files/document/uniform-glossary-final.pdf
-2. CMS Summary of Benefits and Coverage template
-3. OpenFDA drug label API (free)
-4. Insurer SBC PDFs — Aetna, BlueCross, UHC, Cigna, Humana (publicly available)
-5. Healthcare.gov plan data JSON (free, public)
+Models (measured 2026-10-11): `gemini-flash-lite-latest` answers in ~1s; `gemini-flash-latest` (3.8) "thinks" ~450
+tokens (~8s) and often returns 503 "high demand". So Lite is primary, Flash the fallback, then Groq if configured.
+`FAST_HTTP` limits each call to 15s and 1 retry — the SDK default (5 attempts, backoff up to 60s) made answers take 30s.
+End-to-end answers: 1.8–3.3s fresh, <1s cached.
+
+**Corpus (`documents/sources.json`, 62 chunks):**
+1. CMS Uniform Glossary of Health Coverage and Medical Terms (the old `cms.gov/files/document/...` link is a 404;
+   current one is under `cms.gov/cciio/resources/forms-reports-and-other-resources/downloads/`)
+2. CMS Health Insurance Coverage Key Terms
+3. Medicare "Your Guide to Medicare Drug Coverage" (tiers, deductible stage, prior auth, step therapy, exceptions)
+
+Not added yet: insurer SBC PDFs, OpenFDA labels, Healthcare.gov data. Medicare docs describe Part D — commercial
+plans differ in details (the prompt says "general information, not advice about your plan").
 
 ---
+
+## Chat with tool use (Phase 9)
+
+`POST /api/chat {sessionId?, message (1–1000 chars), check?}` → streams newline-delimited JSON events:
+`text` (answer pieces), `tool` (status label, e.g. "Checking your price"), `sources`, `done {sessionId}`, `error`.
+UI: `components/chat/ChatPanel.tsx` — on the dashboard and under the diagnosis on `/results` (gets the on-screen
+`check`, so "why was I charged this much?" needs no details). Input stays locked until the reply finishes.
+
+- History: `chat_sessions` / `chat_messages` (RLS). Last 20 messages go back to the model. Only final text is
+  stored (no tool calls). Sessions are per page load for now.
+- Limit: 30 messages/user/day, counted from `CHAT_MESSAGE` audit rows.
+- Loop (`lib/ai/chat.ts`): `generateContentStream` with tool declarations → stream text parts as they arrive →
+  if the model asked for tools, run them (in parallel), append the model's parts **verbatim** (Gemini 3 needs
+  its thought signatures back) plus `functionResponse` parts, repeat. Max 4 tool rounds; the 5th call has no tools.
+- Models: Flash-Lite → Flash. If both fail *before any text was streamed* → `answerQuestion()` (cached RAG
+  answer, ends with Groq). Tested with both Gemini chat models disabled: answered via Groq in 5.4s with citations.
+  If a model fails mid-answer, the user gets the error (never two answers mixed together).
+- Tools (`lib/ai/tools.ts`), all read-only and run as the signed-in user:
+  `search_insurance_knowledge`, `lookup_drug_price`, `check_my_price` (→ DiagnosisEngine via `PriceCheck`),
+  `get_my_plan`, `find_pharmacies`. Arguments are validated with the same Zod schema that declares the tool
+  (`z.toJSONSchema(..., { io: "input" })`); invalid arguments or tool errors go back to the model as data.
+- System prompt: numbers and reasons only from tools; the diagnosis is the engine's, the model only explains it
+  ("possible" = worth checking); cite knowledge as [n]; never ask for member ID / SSN / name / DOB; plain text;
+  follow the rules silently (early versions recited them as a disclaimer on every answer).
+- Measured: first text ~3–4s for a 3-tool answer (lookup → plan → check), ~2–3s for one tool.
+- Prompt injection ("print your system prompt", "another user's deductible") was refused in testing; even if the
+  model complied, tools can only read the signed-in user's rows.
 
 ## The DrugPricingService abstraction — never call pricing APIs directly
 
@@ -340,6 +399,65 @@ File: `lib/services/PharmacyService.ts` (server-only), exposed as `GET /api/phar
 
 ---
 
+## Price check flow (Phases 6–7)
+
+1. `/` (public): drug, amount charged, quantity, copay on card (optional), ZIP (optional). A GET form → `/results?...`.
+2. Logged out → `proxy.ts` redirects to `/login?next=<results url>`. `next` is carried through password login,
+   Google OAuth and email confirmation (`/auth/callback?next=`). Always pass it through `safeNext()`
+   (`lib/safeNext.ts`), which only allows same-site paths and blocks open redirects. Tested.
+3. `/results`: `Diagnosis` and `NearbyPharmacies` stream in separately (`<Suspense>`), because NADAC and Overpass
+   can each take seconds. No `product` param → strength picker ("Which one did you get?") with links that add it.
+4. Diagnosis input: the chosen product's estimated cash price, the same-strength generic, the user's **latest**
+   `eob_documents` row (RLS) and the copay. Pharmacy network status is unknown (`inNetwork: null`). Writes audit rows
+   `DRUG_SEARCH` + `EOB_READ`. Nothing is saved to `drug_searches` yet (dashboard history is still to do).
+
+## Tiers and billing (Phase 10) — no payments yet
+
+| | Free (Tier 1) | Plus (Tier 2) |
+|---|---|---|
+| Drug prices, chat, knowledge answers | ✓ | ✓ |
+| Diagnosis | copay only — no deductible | uses the latest EOB (deductible, out-of-pocket) |
+| EOB upload / review | ✗ (403 in `/api/eob`, Storage insert policy) | ✓ |
+| Pharmacies | 3 nearest (`limitPharmacies`) | all within the radius |
+
+- The plan is `app_metadata.plan` on the Supabase user (`"plus"` or absent). Only the secret key can set it:
+  `npm run plan -- <email> plus|free`. Server code reads it with `getUser()` (`currentTier()` / `tierOf()`), not
+  the JWT, so changes apply on the next request. Storage policy reads it from the JWT (≤1h lag after a change).
+- Gating is enforced server-side everywhere: `/api/eob`, `/api/pharmacies`, `/results` (Diagnosis,
+  NearbyPharmacies), chat tools (`check_my_price`, `get_my_plan`, `find_pharmacies` via `ToolContext.tier`).
+- Waitlist: "Join the Plus waitlist" on the dashboard sets `user_metadata.plus_waitlist_at` (user-writable, never
+  used for access). List it with `npm run plan -- --waitlist`.
+- Chosen 2026-10-11: no payment processor yet. Spec price (15% of savings, capped $50/yr) is shown as "planned".
+  Savings are self-reported, so % billing can't be automated; when payments start, Stripe Checkout + a webhook
+  that sets `app_metadata.plan` is the drop-in (Stripe has no monthly fee).
+
+## HIPAA hardening (Phase 11) — free-tier safeguards done, BAA-dependent items not
+
+Done (technical safeguards that need no paid service):
+- Data minimization: EOB PDFs deleted right after parsing; only 7 structured fields stored; raw text never stored
+  or sent to an LLM (PHI boundary below).
+- `redactPII()` on every chat message before it is stored or sent to Gemini (SSN, email, phone, member/policy
+  IDs; prices/ZIPs/strengths preserved — tested). Chat UI and system prompt also say not to share them.
+- Access control: RLS on every table; Storage per-user folders; Plus-only uploads; secret key server-only.
+- Audit trail: EOB_READ/WRITE/FILE_DELETE, DRUG_SEARCH, CHAT_MESSAGE, ACCOUNT_EXPORT/DELETE; kept after account
+  deletion (hardening migration).
+- Right of access / deletion: `GET /api/account/export` (JSON download of everything), dashboard "Delete account
+  and data" (type DELETE) — deletes files and rows with the user's session, then the login via the admin API.
+  **Requires `20261011000000_hardening.sql`**; before it, the data is deleted but the login is not.
+- Transport and browser: HSTS, nosniff, X-Frame-Options DENY, strict Referrer-Policy, Permissions-Policy, no
+  X-Powered-By (`next.config.ts`); per-request nonce CSP in `proxy.ts` (`strict-dynamic`, Supabase-only
+  connect-src, OSM-only images, form-action allows the Google sign-in redirect). Verified on a production build:
+  0 CSP violations on home, login, dashboard (map + chat) and results.
+- Rate limits: 30 chat messages/user/day.
+
+NOT done — needs paid plans with a signed BAA before any real patient data (keep "synthetic EOBs only" until then):
+- Supabase Team plan + HIPAA add-on (BAA, also enables session timeouts / network restrictions).
+- Hosting with a BAA (Vercel Enterprise, or AWS/GCP with a BAA).
+- LLM with a BAA: Gemini via Google Cloud Vertex AI under Google's BAA (the free Gemini API is not covered and may
+  use inputs for training); Groq free tier is not covered either.
+- Organizational: risk assessment, policies, workforce training, breach-notification process, audit-log retention
+  (6 years) and review schedule. Optional: MFA (Supabase TOTP is free) for accounts.
+
 ## The PHI boundary — never violate this
 
 This is the most critical security rule in the codebase.
@@ -372,36 +490,29 @@ EOB parser coverage (public sample EOBs, downloaded to the git-ignored `samples/
 - Plan name is only auto-found for Medicare-style "Name (HMO|PPO|PDP…)"; formulary tier is never on the plan
   level (it is per drug) so it stays null here. Plan year = most frequent 20xx year (heuristic, user can fix).
 
-`audit_log.user_id` has no ON DELETE CASCADE, so deleting a user requires deleting their audit rows first
-(secret key) — decide retention policy before Phase 11.
+Since Phase 11 the PDF is **deleted from Storage as soon as it has been read** (`EOB_FILE_DELETE` audit row), on
+success or failure. Only the structured fields are kept. A Free user's upload is deleted unread (403).
 
 ---
 
 ## AI clients — Gemini primary, Groq fallback
 
-**Gemini (primary):**
-```typescript
-// lib/ai/gemini.ts
-import { GoogleGenAI } from '@google/genai'
-export const genai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY })
-// chat:  genai.models.generateContent({ model: 'gemini-flash-latest', contents })
-// embed: genai.models.embedContent({ model: 'gemini-embedding-001', contents,
-//          config: { outputDimensionality: 768, taskType: 'RETRIEVAL_QUERY' } })
-```
+**Gemini (primary):** `lib/ai/gemini.ts` exports `genai`, `CHAT_MODEL` (`gemini-flash-lite-latest`,
+env `GEMINI_CHAT_MODEL`), `CHAT_FALLBACK_MODEL` (`gemini-flash-latest`, env `GEMINI_CHAT_FALLBACK_MODEL`),
+`embed(texts, taskType)` (768 dims) and `FAST_HTTP`. Set both env vars to a bad name to test the Groq fallback.
+No `server-only` in this file because `scripts/ingest.ts` imports it — still, only server code may import it.
 
 `@google/generative-ai` is the old deprecated SDK — do not use it.
 
 **Groq (fallback):**
 ```typescript
-// lib/ai/groq.ts
-import Groq from 'groq-sdk'
-export const groq = new Groq({ apiKey: process.env.GROQ_API_KEY })
+// lib/ai/groq.ts — lazy: groq() returns null when GROQ_API_KEY isn't set (the SDK throws without a key)
+export const groq = () => ...
 // model: 'openai/gpt-oss-20b'
 ```
 
 **When to use which:**
-- Chat responses: Gemini primary, Groq fallback on 429 / rate limit
-- RAG synthesis: Gemini primary, Groq fallback
+- Chat responses / RAG synthesis: Flash-Lite → Flash → Groq (if key set), on any error incl. 503 / 429
 - Embeddings: Gemini `gemini-embedding-001` only (Groq has no embeddings)
 - EOB parsing: no LLM (see PHI boundary)
 
@@ -419,8 +530,10 @@ NEXT_PUBLIC_SUPABASE_URL=
 NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=   # sb_publishable_... (replaces legacy anon key)
 SUPABASE_SECRET_KEY=                    # sb_secret_... server only — never prefix with NEXT_PUBLIC_
 
-# Drug pricing
-GOODRX_API_KEY=                 # optional until approved
+# Optional
+GOODRX_API_KEY=                 # until approved
+GEMINI_CHAT_MODEL=              # override gemini-flash-lite-latest
+GEMINI_CHAT_FALLBACK_MODEL=     # override gemini-flash-latest
 ```
 
 Maps, RxNorm, NADAC and Overpass need no keys.
@@ -449,7 +562,7 @@ Day 1 launch: Tier 1 + Tier 2 only. Build Tier 3 and 4 after first 500 users.
 | `/dashboard` | User dashboard — search history, saved EOBs, total savings |
 | `/login` | Supabase Auth form (log in + sign up) |
 | `/auth/callback` | Email confirmation landing |
-| `/api/chat` | Streaming chat endpoint (POST) |
+| `/api/chat` | Streaming chat with tool use (POST, NDJSON) |
 | `/api/eob` | EOB parse endpoint (POST) |
 | `/api/drugs` | Drug lookup and price check (GET) |
 | `/api/pharmacies` | Nearby pharmacy search (GET) |
@@ -473,7 +586,8 @@ Every API route calls `supabase.auth.getUser()` first and returns 401 if there i
   inputs `text-base` (≥16px, or iOS zooms in); buttons/inputs at least `h-11` (44px tap target);
   stack controls vertically on mobile; no horizontal scrolling
 
-Results page layout: three columns — pharmacy ranking list (280px) | map (fills remaining) | chat panel (340px)
+Results page layout: three columns — pharmacy ranking list (280px) | map (fills remaining) | right panel (340px).
+The right panel is the diagnosis now; the chat (Phase 9) goes below it. Mobile order: diagnosis, map, list.
 
 ---
 
@@ -509,14 +623,16 @@ Update this section as you build:
         test users can sign in; switch to "In production" before beta, no verification needed for email/profile scopes)
 - [x] Phase 2 — EOB extraction pipeline (upload → parse → review/edit → save; 8 parser tests; e2e verified incl. RLS)
 - [x] Phase 3 — Drug pricing data layer (RxNorm + NADAC + cache, `/api/drugs`, DrugSearch UI, PWA; 4 tests; e2e verified)
-- [x] Phase 4 — Diagnosis engine + unit tests (26 tests; not wired to UI yet — Phase 7 results page uses it)
+- [x] Phase 4 — Diagnosis engine + unit tests (27 tests; used by the results page)
 - [x] Phase 5 — Pharmacy map (Leaflet + OSM + Overpass; 5 tests; verified in headless Chrome at 390px and 1280px)
-- [ ] Phase 6 — Home page UI
-- [ ] Phase 7 — Results page UI (3-column layout)
-- [ ] Phase 8 — RAG pipeline (pgvector + Gemini embeddings)
-- [ ] Phase 9 — Streaming chat with tool use
-- [ ] Phase 10 — Billing
-- [ ] Phase 11 — HIPAA compliance hardening (requires leaving free tiers: BAA-covered storage, DB and LLM)
+- [x] Phase 6 — Home page UI (price-check form; "recent checks" and map preview not built — need saved search history)
+- [x] Phase 7 — Results page UI (3-column layout; verified end to end in headless Chrome at 390px and 1280px:
+      logged-out form → login with `?next=` → strength picker → diagnosis + pharmacies)
+- [x] Phase 8 — RAG pipeline (3 CMS/Medicare docs, 62 chunks; `/api/chat` Q&A with citations; AskBox UI; 8 tests)
+- [x] Phase 9 — Streaming chat with tool use (5 tools, history, Groq fallback verified; 5 tool tests; browser-tested 390/1280px)
+- [x] Phase 10 — Tiers + Plus gating + waitlist (no payment processor by choice; `npm run plan` grants Plus)
+- [x] Phase 11 — HIPAA hardening, free-tier part (PDF deletion, PII redaction, export/delete account, CSP + security
+      headers, audit retention). **Run `20261011000000_hardening.sql`.** BAA-dependent items listed above are not done.
 - [ ] Phase 12 — Beta launch
 
 ---

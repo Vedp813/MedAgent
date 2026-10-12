@@ -1,10 +1,11 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { z } from "zod";
 import { createClient } from "@/lib/supabase/server";
+import { DrugName } from "@/lib/drugs";
 import { lookupDrug } from "@/lib/services/DrugPricingService";
 
 const Query = z.object({
-  name: z.string().trim().min(2).max(60).regex(/^[\p{L}\d .,'()/-]+$/u),
+  name: DrugName,
   quantity: z.coerce.number().int().min(1).max(1000).default(30),
 });
 

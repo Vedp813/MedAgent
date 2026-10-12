@@ -10,11 +10,13 @@ const PharmacyMap = dynamic(() => import("@/components/map/PharmacyMap"), {
   loading: () => <div className="h-full w-full animate-pulse bg-gray-100" />,
 });
 
-type Result = { origin: { lat: number; lng: number }; radiusKm: number; pharmacies: Pharmacy[] };
+// totalFound is set when the Free plan's 3-pharmacy limit hid some results.
+export type PharmacyResult = { origin: { lat: number; lng: number }; radiusKm: number; pharmacies: Pharmacy[]; totalFound?: number };
 const miles = (km: number) => `${(km * 0.621371).toFixed(1)} mi`;
 
-export default function PharmacyFinder() {
-  const [result, setResult] = useState<Result | null>(null);
+// `initial` lets a server page pre-load results (e.g. /results from the ZIP the user entered).
+export default function PharmacyFinder({ initial }: { initial?: PharmacyResult }) {
+  const [result, setResult] = useState<PharmacyResult | null>(initial ?? null);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [error, setError] = useState<string>();
   const [loading, setLoading] = useState(false);
@@ -79,52 +81,64 @@ export default function PharmacyFinder() {
       {error && <p className="rounded-lg bg-danger-bg px-3 py-2 text-sm text-danger">{error}</p>}
 
       {result && (
-        <>
-          <div className="h-72 overflow-hidden rounded-xl border-[0.5px] border-gray-300 sm:h-96">
+        // Mobile: map, then list. Wide screens: list (280px) | map, as in the results page spec.
+        <div className="flex flex-col gap-3 lg:grid lg:grid-cols-[280px_1fr]">
+          <div className="h-72 overflow-hidden rounded-xl border-[0.5px] border-gray-300 sm:h-96 lg:order-2 lg:h-[36rem]">
             <PharmacyMap origin={result.origin} pharmacies={result.pharmacies} selectedId={selectedId} onSelect={select} />
           </div>
 
-          <p className="text-sm text-gray-600">
-            {result.pharmacies.length
-              ? `${result.pharmacies.length} pharmacies within ${miles(result.radiusKm)}`
-              : `No pharmacies found within ${miles(result.radiusKm)}. Map data comes from OpenStreetMap and may be incomplete.`}
-          </p>
+          <div className="space-y-2 lg:order-1">
+            <p className="text-sm text-gray-600">
+              {result.pharmacies.length
+                ? `${result.pharmacies.length} pharmacies within ${miles(result.radiusKm)}`
+                : `No pharmacies found within ${miles(result.radiusKm)}. Map data comes from OpenStreetMap and may be incomplete.`}
+            </p>
+            {result.totalFound && (
+              <p className="text-xs text-gray-500">
+                Showing the {result.pharmacies.length} nearest of {result.totalFound}.{" "}
+                <a href="/dashboard#plan" className="underline">
+                  MedAgent Plus
+                </a>{" "}
+                shows all of them.
+              </p>
+            )}
 
-          <ul className="max-h-[28rem] space-y-2 overflow-y-auto">
-            {result.pharmacies.map((p) => (
-              <li
-                key={p.id}
-                id={`pharmacy-${p.id}`}
-                className={`rounded-xl border-[0.5px] bg-white p-4 ${p.id === selectedId ? "border-teal" : "border-gray-300"}`}
-              >
-                <button type="button" onClick={() => select(p.id)} className="w-full text-left">
-                  <div className="flex items-start justify-between gap-3">
-                    <p className="font-medium">{p.name}</p>
-                    <p className="shrink-0 text-sm text-gray-600">{miles(p.distanceKm)}</p>
-                  </div>
-                  {p.address && <p className="text-sm text-gray-600">{p.address}</p>}
-                  {p.openingHours && <p className="text-xs text-gray-500">Hours: {p.openingHours}</p>}
-                </button>
-                <div className="mt-3 flex flex-wrap gap-2 text-sm">
-                  <a
-                    href={`https://www.google.com/maps/dir/?api=1&destination=${p.lat},${p.lng}`}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="flex h-11 items-center rounded-lg border-[0.5px] border-gray-300 px-3"
-                  >
-                    Directions
-                  </a>
-                  {p.phone && (
-                    <a href={`tel:${p.phone.replace(/[^\d+]/g, "")}`} className="flex h-11 items-center rounded-lg border-[0.5px] border-gray-300 px-3">
-                      Call
+            <ul className="max-h-[28rem] space-y-2 overflow-y-auto lg:max-h-[34rem]">
+              {result.pharmacies.map((p) => (
+                <li
+                  key={p.id}
+                  id={`pharmacy-${p.id}`}
+                  className={`rounded-xl border-[0.5px] bg-white p-4 ${p.id === selectedId ? "border-teal" : "border-gray-300"}`}
+                >
+                  <button type="button" onClick={() => select(p.id)} className="w-full text-left">
+                    <div className="flex items-start justify-between gap-3">
+                      <p className="font-medium">{p.name}</p>
+                      <p className="shrink-0 text-sm text-gray-600">{miles(p.distanceKm)}</p>
+                    </div>
+                    {p.address && <p className="text-sm text-gray-600">{p.address}</p>}
+                    {p.openingHours && <p className="text-xs text-gray-500">Hours: {p.openingHours}</p>}
+                  </button>
+                  <div className="mt-3 flex flex-wrap gap-2 text-sm">
+                    <a
+                      href={`https://www.google.com/maps/dir/?api=1&destination=${p.lat},${p.lng}`}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="flex h-11 items-center rounded-lg border-[0.5px] border-gray-300 px-3"
+                    >
+                      Directions
                     </a>
-                  )}
-                  {p.driveThrough && <span className="flex h-11 items-center rounded-full bg-success-bg px-3 text-success">Drive-through</span>}
-                </div>
-              </li>
-            ))}
-          </ul>
-        </>
+                    {p.phone && (
+                      <a href={`tel:${p.phone.replace(/[^\d+]/g, "")}`} className="flex h-11 items-center rounded-lg border-[0.5px] border-gray-300 px-3">
+                        Call
+                      </a>
+                    )}
+                    {p.driveThrough && <span className="flex h-11 items-center rounded-full bg-success-bg px-3 text-success">Drive-through</span>}
+                  </div>
+                </li>
+              ))}
+            </ul>
+          </div>
+        </div>
       )}
     </section>
   );

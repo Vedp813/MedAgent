@@ -1,0 +1,158 @@
+import "server-only";
+import type { FunctionDeclaration } from "@google/genai";
+import type { SupabaseClient } from "@supabase/supabase-js";
+import { z } from "zod";
+import { DrugName } from "@/lib/drugs";
+import { lookupDrug } from "@/lib/services/DrugPricingService";
+import { findPharmacies, geocodeZip } from "@/lib/services/PharmacyService";
+import { diagnoseProduct, latestPlan } from "@/lib/services/PriceCheck";
+import { limitPharmacies, type Tier } from "@/lib/tiers";
+import { retrieveContext } from "./rag";
+
+// Tools the chat model may call. All are read-only and run as the signed-in user (RLS applies).
+// Each tool's Zod schema is both its declaration to Gemini and the validation of what Gemini sends back.
+
+export type Source = { n: number; title: string; url: string };
+export type ToolContext = { supabase: SupabaseClient; sources: Source[]; tier: Tier };
+
+type Tool<S extends z.ZodObject> = {
+  description: string;
+  schema: S;
+  label: string; // shown in the UI while the tool runs
+  run: (args: z.infer<S>, ctx: ToolContext) => Promise<unknown>;
+};
+const tool = <S extends z.ZodObject>(t: Tool<S>) => t;
+
+const Money = z.number().min(0).max(100_000);
+const Quantity = z.number().int().min(1).max(1000).default(30).describe("Number of units, e.g. tablets. Default 30.");
+
+export const TOOLS = {
+  search_insurance_knowledge: tool({
+    description: "Search official CMS and Medicare documents to explain insurance terms and rules (deductible, coinsurance, formulary tiers, prior authorization, step therapy, appeals...).",
+    schema: z.object({ query: z.string().min(3).max(300).describe("The question or term to look up") }),
+    label: "Searching insurance documents",
+    async run({ query }, ctx) {
+      const passages = await retrieveContext(query);
+      if (!passages.length) return { found: false };
+      return {
+        passages: passages.map((p) => {
+          const n = ctx.sources.length + 1; // numbered across the whole answer, for [n] citations
+          ctx.sources.push({ n, title: p.title, url: p.url });
+          return { n, source: p.title, text: p.content };
+        }),
+      };
+    },
+  }),
+
+  lookup_drug_price: tool({
+    description: "Look up a prescription drug: generic name, brand names, and estimated cash prices for each strength. Accepts brand or generic names.",
+    schema: z.object({ drug_name: DrugName, quantity: Quantity }),
+    label: "Checking drug prices",
+    async run({ drug_name, quantity }) {
+      const lookup = await lookupDrug(drug_name, quantity);
+      if (!lookup) return { found: false };
+      return {
+        genericName: lookup.genericName,
+        brandNames: lookup.brandNames,
+        quantity,
+        priceDataWeek: lookup.asOf,
+        note: "estimatedCashPrice = government pharmacy acquisition cost (NADAC) + a typical dispensing fee. An estimate, not a quote.",
+        products: lookup.products.slice(0, 15).map((p) => ({
+          description: p.description,
+          brand: p.isBrand,
+          estimatedCashPrice: p.estimatedCashPrice,
+          specialty: p.isSpecialty,
+        })),
+      };
+    },
+  }),
+
+  check_my_price: tool({
+    description:
+      "Explain why the user paid what they paid for a prescription, using a deterministic rules engine plus the user's saved plan (deductible, out-of-pocket). Needs the exact product description from lookup_drug_price and the price they were charged.",
+    schema: z.object({
+      drug_name: DrugName,
+      product_description: z.string().min(2).max(120).describe('Exact product from lookup_drug_price, e.g. "LIPITOR 20 MG TABLET"'),
+      quoted_price: Money.describe("What the pharmacy charged, in USD"),
+      copay: Money.optional().describe("Flat copay printed on the insurance card, if the user knows it"),
+      quantity: Quantity,
+    }),
+    label: "Checking your price",
+    async run({ drug_name, product_description, quoted_price, copay, quantity }, ctx) {
+      const lookup = await lookupDrug(drug_name, quantity);
+      if (!lookup) return { found: false };
+      const product = lookup.products.find((p) => p.description.toLowerCase() === product_description.toLowerCase());
+      if (!product) return { error: "Unknown product. Ask the user which one is on their label.", options: lookup.products.map((p) => p.description) };
+
+      const plan = ctx.tier === "plus" ? await latestPlan(ctx.supabase) : null; // deductible engine = Plus
+      await ctx.supabase.from("audit_log").insert({ action: "DRUG_SEARCH" });
+      const d = diagnoseProduct(lookup, product, plan, { quoted: quoted_price, copay });
+      return {
+        planOnFile: plan !== null,
+        ...(ctx.tier === "free" && { note: "Free plan: the user's deductible was not used. MedAgent Plus uses their EOB's deductible." }),
+        copayKnown: copay !== undefined,
+        expectedPrice: d.expectedPrice,
+        actualPrice: d.actualPrice,
+        overcharge: d.overcharge,
+        summary: d.diagnosis,
+        findings: d.findings, // certainty "possible" = worth checking, not proven
+        actionItems: d.actionItems,
+      };
+    },
+  }),
+
+  get_my_plan: tool({
+    description: "Get the user's saved insurance plan details from their uploaded EOB: plan name, deductible, amount met, out-of-pocket max and amount met.",
+    schema: z.object({}),
+    label: "Reading your plan details",
+    async run(_args, ctx) {
+      if (ctx.tier !== "plus") return { onFile: false, plusRequired: true, hint: "Saved plan details are part of MedAgent Plus (dashboard)." };
+      const plan = await latestPlan(ctx.supabase);
+      if (!plan) return { onFile: false, hint: "The user can upload an EOB on the dashboard." };
+      return { onFile: true, ...plan, id: undefined }; // the row id means nothing to the model
+    },
+  }),
+
+  find_pharmacies: tool({
+    description: "Find pharmacies near a US ZIP code, nearest first.",
+    schema: z.object({ zip: z.string().regex(/^\d{5}$/).describe("5-digit US ZIP code") }),
+    label: "Finding pharmacies",
+    async run({ zip }, ctx) {
+      const origin = await geocodeZip(zip);
+      if (!origin) return { found: false };
+      const pharmacies = await findPharmacies(origin, 5);
+      return {
+        note: "From OpenStreetMap. In-network status and per-pharmacy prices are not known.",
+        ...(ctx.tier === "free" && { note: "Free plan shows the 3 nearest pharmacies. Network status and prices are not known." }),
+        pharmacies: limitPharmacies(pharmacies, ctx.tier).slice(0, 5).map((p) => ({
+          name: p.name,
+          miles: Math.round(p.distanceKm * 0.621371 * 10) / 10,
+          address: p.address,
+          hours: p.openingHours,
+        })),
+      };
+    },
+  }),
+};
+
+export type ToolName = keyof typeof TOOLS;
+
+export const declarations: FunctionDeclaration[] = Object.entries(TOOLS).map(([name, t]) => {
+  const parametersJsonSchema = z.toJSONSchema(t.schema, { io: "input" });
+  delete parametersJsonSchema.$schema; // Gemini only wants the schema itself
+  return { name, description: t.description, parametersJsonSchema };
+});
+
+// Validate the model's arguments, then run. Errors go back to the model as data, never thrown at the user.
+export async function runTool(name: string, args: unknown, ctx: ToolContext): Promise<Record<string, unknown>> {
+  const t = TOOLS[name as ToolName] as Tool<z.ZodObject> | undefined;
+  if (!t) return { error: `Unknown tool ${name}` };
+  const parsed = t.schema.safeParse(args ?? {});
+  if (!parsed.success) return { error: "Invalid arguments", issues: parsed.error.issues.map((i) => `${i.path.join(".")}: ${i.message}`) };
+  try {
+    return { result: await t.run(parsed.data, ctx) };
+  } catch (e) {
+    console.error(`tool ${name} failed`, e);
+    return { error: "This service is unavailable right now." };
+  }
+}

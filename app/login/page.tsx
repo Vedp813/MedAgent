@@ -1,14 +1,16 @@
+import { safeNext } from "@/lib/safeNext";
 import { login, loginWithGoogle, signup } from "./actions";
 
 const input = "h-11 w-full rounded-lg border-[0.5px] border-gray-300 bg-white px-3 text-base outline-none focus:border-teal";
 
 export default async function LoginPage({ searchParams }: PageProps<"/login">) {
-  const { error, message } = await searchParams;
+  const { error, message, next } = await searchParams;
 
   return (
     <main className="flex flex-1 items-center justify-center p-4">
       <form className="w-full max-w-sm space-y-4 rounded-xl border-[0.5px] border-gray-300 bg-white p-6">
         <h1 className="text-xl font-medium">Sign in to MedAgent</h1>
+        <input type="hidden" name="next" value={safeNext(next)} />
 
         {error && <p className="rounded-lg bg-danger-bg px-3 py-2 text-sm text-danger">{error}</p>}
         {message && <p className="rounded-lg bg-success-bg px-3 py-2 text-sm text-success">{message}</p>}

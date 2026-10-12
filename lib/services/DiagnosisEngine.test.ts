@@ -63,15 +63,15 @@ describe("each reason in isolation", () => {
     expect(d.findings[0].detail).toContain("Corner Rx");
   });
 
-  it("3. DAW_CODE when the quote matches the brand price and a generic exists", () => {
+  it("3. DAW_CODE when the brand was dispensed and a cheaper generic exists", () => {
     const d = diagnose(input({ drug: { isBrand: true, cashPrice: 300, genericCashPrice: 12 }, quotedPrice: 250, copay: 300 }));
     expect(d.reasons).toContain("DAW_CODE");
     expect(d.findings.find((f) => f.reason === "DAW_CODE")?.certainty).toBe("possible");
   });
 
-  it("3. no DAW_CODE when the quote is near the generic price", () => {
-    const d = diagnose(input({ drug: { isBrand: true, cashPrice: 300, genericCashPrice: 12 }, quotedPrice: 15, copay: 15 }));
-    expect(d.reasons).not.toContain("DAW_CODE");
+  it("3. no DAW_CODE for a generic, or a brand with no cheaper generic", () => {
+    expect(diagnose(input({ drug: { isBrand: false, genericCashPrice: 12 } })).reasons).not.toContain("DAW_CODE");
+    expect(diagnose(input({ drug: { isBrand: true, cashPrice: 300, genericCashPrice: null }, copay: 300, quotedPrice: 300 })).reasons).not.toContain("DAW_CODE");
   });
 
   it("4. PRIOR_AUTH when charged ~full price with deductible met and in network", () => {
@@ -147,6 +147,21 @@ describe("combinations", () => {
     const d = diagnose(input({ drug: { cashPrice: 100 }, quotedPrice: 50 }));
     expect(d.reasons).toEqual([]);
     expect(d.actionItems).toEqual(["Ask the pharmacist why your insurance didn't lower the price, and ask for the claim's rejection code."]);
+  });
+
+  it("quote below our estimate is not called a match (real case: brand Lipitor $250 vs $582.68 estimate)", () => {
+    const d = diagnose(
+      input({
+        eob: { deductibleTotal: 1000, deductibleMet: 200 },
+        drug: { name: "LIPITOR 20 MG TABLET", isBrand: true, cashPrice: 582.68, genericCashPrice: 11.34 },
+        quotedPrice: 250,
+      }),
+    );
+    expect(d.reasons).toEqual(["DEDUCTIBLE_NOT_MET", "DAW_CODE"]);
+    expect(d.overcharge).toBe(0);
+    expect(d.diagnosis).toBe(
+      "$250.00 is below our estimate of $582.68, so your plan's negotiated price is probably lower — and your deductible isn't met yet, so you pay the full price for now.",
+    );
   });
 
   it("unknown plan data → no expected price, asks for details", () => {

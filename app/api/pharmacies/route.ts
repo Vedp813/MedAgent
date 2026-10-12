@@ -2,6 +2,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { z } from "zod";
 import { createClient } from "@/lib/supabase/server";
 import { findPharmacies, geocodeZip } from "@/lib/services/PharmacyService";
+import { limitPharmacies, tierOf } from "@/lib/tiers";
 
 const Query = z.union([
   z.object({ lat: z.coerce.number().min(-90).max(90), lng: z.coerce.number().min(-180).max(180), radiusKm: z.coerce.number().min(1).max(25).default(5) }),
@@ -21,8 +22,14 @@ export async function GET(request: NextRequest) {
     const origin = "zip" in query.data ? await geocodeZip(query.data.zip) : query.data;
     if (!origin) return NextResponse.json({ error: "We couldn't find that ZIP code" }, { status: 404 });
 
-    const pharmacies = await findPharmacies(origin, query.data.radiusKm);
-    return NextResponse.json({ origin: { lat: origin.lat, lng: origin.lng }, radiusKm: query.data.radiusKm, pharmacies });
+    const all = await findPharmacies(origin, query.data.radiusKm);
+    const pharmacies = limitPharmacies(all, tierOf(data.user)); // Free: 3 nearest (Tier 1), Plus: all
+    return NextResponse.json({
+      origin: { lat: origin.lat, lng: origin.lng },
+      radiusKm: query.data.radiusKm,
+      pharmacies,
+      ...(pharmacies.length < all.length && { totalFound: all.length }),
+    });
   } catch (e) {
     console.error("pharmacy search failed", e);
     return NextResponse.json({ error: "Map data is unavailable right now. Try again shortly." }, { status: 502 });

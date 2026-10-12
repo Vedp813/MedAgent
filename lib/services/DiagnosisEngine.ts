@@ -124,16 +124,15 @@ export function diagnose(input: DiagnosisInput): Diagnosis {
     );
   }
 
+  // `drug` is what was dispensed (the user picks it from the label), so brand + cheaper generic is known.
+  // Why the brand was dispensed (a DAW code, or the patient asked) can't be verified → "possible".
   if (drug.isBrand && drug.genericCashPrice !== null && drug.genericCashPrice < drug.cashPrice) {
-    const closerToBrand = Math.abs(quotedPrice - drug.cashPrice) <= Math.abs(quotedPrice - drug.genericCashPrice);
-    if (closerToBrand) {
-      add(
-        "DAW_CODE",
-        "possible",
-        `${drug.name} has a generic (about ${usd(drug.genericCashPrice)}), but your price matches the brand. The prescription may say "dispense as written".`,
-        "Ask your doctor if the brand is medically necessary. If not, ask for a new prescription that allows the generic.",
-      );
-    }
+    add(
+      "DAW_CODE",
+      "possible",
+      `You got the brand ${drug.name}, but a generic exists (about ${usd(drug.genericCashPrice)}). The prescription may say "dispense as written".`,
+      "Ask your doctor if the brand is medically necessary. If not, ask for a new prescription that allows the generic.",
+    );
   }
 
   if (insuranceNotApplied) {
@@ -191,6 +190,11 @@ export function diagnose(input: DiagnosisInput): Diagnosis {
       : "Add your copay and deductible details so we can check this price.";
   } else if (overcharge! > tolerance(expected)) {
     diagnosis = `You were quoted ${usd(quotedPrice)} but should pay about ${usd(expected)}` + (lead ? ` — most likely ${SUMMARY[lead.reason]}.` : ".");
+  } else if (quotedPrice < expected - tolerance(expected)) {
+    // Our estimate uses list-based prices; plans negotiate lower ones, so a lower quote is plausible — never call it a "match".
+    diagnosis =
+      `${usd(quotedPrice)} is below our estimate of ${usd(expected)}, so your plan's negotiated price is probably lower` +
+      (lead ? ` — and ${SUMMARY[lead.reason]}.` : ".");
   } else {
     diagnosis = `${usd(quotedPrice)} matches what your plan should charge` + (lead ? ` — ${SUMMARY[lead.reason]}.` : ".");
   }
