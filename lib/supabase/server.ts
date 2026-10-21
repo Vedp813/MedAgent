@@ -1,5 +1,10 @@
 import { createServerClient } from "@supabase/ssr";
 import { cookies } from "next/headers";
+import { cache } from "react";
+
+// getUser() asks the auth server (fresh plan, not a stale JWT). cache() = one round trip per request,
+// shared by the dashboard layout and its page.
+export const getUser = cache(async () => (await (await createClient()).auth.getUser()).data.user);
 
 // Runs as the logged-in user, so RLS applies. Use this for all user data.
 export async function createClient() {

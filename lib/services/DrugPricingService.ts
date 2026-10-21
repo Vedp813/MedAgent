@@ -56,13 +56,22 @@ export function singleIngredientBrands(brandedDrugNames: string[]): string[] {
 async function normalize(name: string) {
   const q = encodeURIComponent(name);
   const exact = await getJSON<{ idGroup: { rxnormId?: string[] } }>(`${RXNORM}/rxcui.json?name=${q}&search=2`);
-  const rxcui =
-    exact.idGroup.rxnormId?.[0] ??
-    (await getJSON<{ approximateGroup: { candidate?: { rxcui: string }[] } }>(`${RXNORM}/approximateTerm.json?term=${q}&maxEntries=1`))
-      .approximateGroup.candidate?.[0]?.rxcui;
-  if (!rxcui) return null;
+  // Approximate match: try the top few. The best-scoring one can be a retired concept with no ingredient —
+  // "lantus solostar" → 835226 (NotCurrent), while the next candidate is Lantus itself.
+  const candidates = exact.idGroup.rxnormId?.length
+    ? exact.idGroup.rxnormId.slice(0, 1)
+    : [
+        ...new Set(
+          ((await getJSON<{ approximateGroup: { candidate?: { rxcui: string }[] } }>(`${RXNORM}/approximateTerm.json?term=${q}&maxEntries=5`))
+            .approximateGroup.candidate ?? []).map((c) => c.rxcui),
+        ),
+      ].slice(0, 4);
 
-  const [ingredient] = concepts(await getJSON(`${RXNORM}/rxcui/${rxcui}/related.json?tty=IN`));
+  let ingredient: Concept | undefined;
+  for (const rxcui of candidates) {
+    [ingredient] = concepts(await getJSON(`${RXNORM}/rxcui/${rxcui}/related.json?tty=IN`));
+    if (ingredient) break;
+  }
   if (!ingredient) return null;
 
   const branded = concepts(await getJSON(`${RXNORM}/rxcui/${ingredient.rxcui}/related.json?tty=SBD`));
@@ -121,7 +130,8 @@ export function groupNadacRows(rows: NadacRow[]) {
 export const estimateCashPrice = (unitCost: number, quantity: number) => Math.round((unitCost * quantity + DISPENSING_FEE) * 100) / 100;
 
 export async function lookupDrug(name: string, quantity = 30): Promise<DrugLookup | null> {
-  const drug = await cached(`rxnorm:${name.toLowerCase()}`, 24 * HOUR, () => normalize(name));
+  // "rxnorm2:" — "not found" answers from before the multi-candidate fix are cached under "rxnorm:".
+  const drug = await cached(`rxnorm2:${name.toLowerCase()}`, 24 * HOUR, () => normalize(name));
   if (!drug) return null;
 
   const { asOf, products } = await cached(`nadac:${drug.genericName}`, 6 * HOUR, async () => {

@@ -2,12 +2,13 @@
 
 import dynamic from "next/dynamic";
 import { useState } from "react";
+import { LoadingCard } from "@/components/ui/Spinner";
 import type { Pharmacy } from "@/lib/services/PharmacyService";
 
 // Leaflet touches `window`, so the map only ever renders in the browser.
 const PharmacyMap = dynamic(() => import("@/components/map/PharmacyMap"), {
   ssr: false,
-  loading: () => <div className="h-full w-full animate-pulse bg-gray-100" />,
+  loading: () => <LoadingCard label="Loading map…" className="h-full rounded-none border-0" />,
 });
 
 // totalFound is set when the Free plan's 3-pharmacy limit hid some results.
@@ -15,30 +16,37 @@ export type PharmacyResult = { origin: { lat: number; lng: number }; radiusKm: n
 const miles = (km: number) => `${(km * 0.621371).toFixed(1)} mi`;
 
 // `initial` lets a server page pre-load results (e.g. /results from the ZIP the user entered).
-export default function PharmacyFinder({ initial }: { initial?: PharmacyResult }) {
+// `compact` = inside a chat reply: no search bar, shorter map and list so the card fits in the chat.
+export default function PharmacyFinder({ initial, compact = false }: { initial?: PharmacyResult; compact?: boolean }) {
   const [result, setResult] = useState<PharmacyResult | null>(initial ?? null);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [error, setError] = useState<string>();
-  const [loading, setLoading] = useState(false);
+  const [loading, setLoading] = useState<string | null>(null); // what we're waiting for, shown to the user
 
   async function load(params: Record<string, string>) {
-    setLoading(true);
+    setLoading("Searching OpenStreetMap for pharmacies…");
     setError(undefined);
-    const res = await fetch(`/api/pharmacies?${new URLSearchParams(params)}`);
-    const json = await res.json();
-    setLoading(false);
-    if (!res.ok) return setError(json.error);
-    setResult(json);
-    setSelectedId(null);
+    try {
+      const res = await fetch(`/api/pharmacies?${new URLSearchParams(params)}`);
+      const json = await res.json();
+      if (!res.ok) return setError(json.error);
+      setResult(json);
+      setSelectedId(null);
+    } catch {
+      setError("Couldn't reach MedAgent. Check your connection and try again.");
+    } finally {
+      setLoading(null);
+    }
   }
 
   function locateMe() {
     if (!navigator.geolocation) return setError("Location isn't available on this device — enter a ZIP code instead.");
-    setLoading(true);
+    setLoading("Getting your location…");
+    setError(undefined);
     navigator.geolocation.getCurrentPosition(
       ({ coords }) => load({ lat: String(coords.latitude), lng: String(coords.longitude) }),
       () => {
-        setLoading(false);
+        setLoading(null);
         setError("We couldn't get your location — enter a ZIP code instead.");
       },
       { enableHighAccuracy: false, timeout: 10_000, maximumAge: 300_000 },
@@ -52,14 +60,14 @@ export default function PharmacyFinder({ initial }: { initial?: PharmacyResult }
 
   return (
     <section className="space-y-3">
-      <div className="flex flex-col gap-2 sm:flex-row">
+      <div className={`flex-col gap-2 sm:flex-row ${compact ? "hidden" : "flex"}`}>
         <button
           type="button"
           onClick={locateMe}
-          disabled={loading}
+          disabled={!!loading}
           className="h-12 rounded-lg bg-teal px-4 font-medium text-white disabled:opacity-60"
         >
-          {loading ? "Finding pharmacies…" : "Use my location"}
+          Use my location
         </button>
         <form action={(f) => load({ zip: String(f.get("zip")) })} className="flex flex-1 gap-2">
           <input
@@ -72,7 +80,7 @@ export default function PharmacyFinder({ initial }: { initial?: PharmacyResult }
             autoComplete="postal-code"
             className="h-12 min-w-0 flex-1 rounded-lg border-[0.5px] border-gray-300 bg-white px-3 text-base outline-none focus:border-teal"
           />
-          <button disabled={loading} className="h-12 rounded-lg border-[0.5px] border-gray-300 bg-white px-4 font-medium disabled:opacity-60">
+          <button disabled={!!loading} className="h-12 rounded-lg border-[0.5px] border-gray-300 bg-white px-4 font-medium disabled:opacity-60">
             Search
           </button>
         </form>
@@ -80,10 +88,14 @@ export default function PharmacyFinder({ initial }: { initial?: PharmacyResult }
 
       {error && <p className="rounded-lg bg-danger-bg px-3 py-2 text-sm text-danger">{error}</p>}
 
-      {result && (
+      {loading && <LoadingCard label={loading} hint="Busy map servers can take up to 30 seconds." className="h-72 sm:h-96" />}
+
+      {result && !loading && (
         // Mobile: map, then list. Wide screens: list (280px) | map, as in the results page spec.
         <div className="flex flex-col gap-3 lg:grid lg:grid-cols-[280px_1fr]">
-          <div className="h-72 overflow-hidden rounded-xl border-[0.5px] border-gray-300 sm:h-96 lg:order-2 lg:h-[36rem]">
+          <div
+            className={`overflow-hidden rounded-xl border-[0.5px] border-gray-300 lg:order-2 ${compact ? "h-56 sm:h-72" : "h-72 sm:h-96 lg:h-[36rem]"}`}
+          >
             <PharmacyMap origin={result.origin} pharmacies={result.pharmacies} selectedId={selectedId} onSelect={select} />
           </div>
 
@@ -96,14 +108,14 @@ export default function PharmacyFinder({ initial }: { initial?: PharmacyResult }
             {result.totalFound && (
               <p className="text-xs text-gray-500">
                 Showing the {result.pharmacies.length} nearest of {result.totalFound}.{" "}
-                <a href="/dashboard#plan" className="underline">
+                <a href="/dashboard/plan" className="underline">
                   MedAgent Plus
                 </a>{" "}
                 shows all of them.
               </p>
             )}
 
-            <ul className="max-h-[28rem] space-y-2 overflow-y-auto lg:max-h-[34rem]">
+            <ul className={`space-y-2 overflow-y-auto ${compact ? "max-h-60" : "max-h-[28rem] lg:max-h-[34rem]"}`}>
               {result.pharmacies.map((p) => (
                 <li
                   key={p.id}

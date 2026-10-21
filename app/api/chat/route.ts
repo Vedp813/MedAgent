@@ -64,7 +64,7 @@ export async function POST(request: NextRequest) {
       const send = (e: ChatEvent) => controller.enqueue(encoder.encode(JSON.stringify(e) + "\n"));
       const sources: Source[] = [];
       try {
-        const answer = await runChat({ history, message, check, ctx: { supabase, sources, tier: tierOf(data.user) }, send });
+        const answer = await runChat({ history, message, check, ctx: { supabase, sources, cards: [], tier: tierOf(data.user) }, send });
         await supabase.from("chat_messages").insert({ session_id: sessionId, role: "assistant", content: answer });
         send({ type: "done", sessionId: sessionId! });
       } catch (e) {

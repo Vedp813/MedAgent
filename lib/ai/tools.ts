@@ -3,8 +3,8 @@ import type { FunctionDeclaration } from "@google/genai";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { z } from "zod";
 import { DrugName } from "@/lib/drugs";
-import { lookupDrug } from "@/lib/services/DrugPricingService";
-import { findPharmacies, geocodeZip } from "@/lib/services/PharmacyService";
+import { lookupDrug, type DrugLookup } from "@/lib/services/DrugPricingService";
+import { findPharmacies, geocodeZip, type Pharmacy } from "@/lib/services/PharmacyService";
 import { diagnoseProduct, latestPlan } from "@/lib/services/PriceCheck";
 import { limitPharmacies, type Tier } from "@/lib/tiers";
 import { retrieveContext } from "./rag";
@@ -13,7 +13,11 @@ import { retrieveContext } from "./rag";
 // Each tool's Zod schema is both its declaration to Gemini and the validation of what Gemini sends back.
 
 export type Source = { n: number; title: string; url: string };
-export type ToolContext = { supabase: SupabaseClient; sources: Source[]; tier: Tier };
+// Cards: the full tool result, shown in the chat as the price list / map — the model only gets a summary.
+export type Card =
+  | { kind: "prices"; lookup: DrugLookup }
+  | { kind: "pharmacies"; result: { origin: { lat: number; lng: number }; radiusKm: number; pharmacies: Pharmacy[] } };
+export type ToolContext = { supabase: SupabaseClient; sources: Source[]; cards: Card[]; tier: Tier };
 
 type Tool<S extends z.ZodObject> = {
   description: string;
@@ -24,7 +28,14 @@ type Tool<S extends z.ZodObject> = {
 const tool = <S extends z.ZodObject>(t: Tool<S>) => t;
 
 const Money = z.number().min(0).max(100_000);
-const Quantity = z.number().int().min(1).max(1000).default(30).describe("Number of units, e.g. tablets. Default 30.");
+// Required, no default: a guessed 30 is badly wrong for insulin (priced per mL) or a 90-day fill — the model must ask.
+const Quantity = z
+  .number()
+  .int()
+  .min(1)
+  .max(1000)
+  .describe("How much the prescription is for, in the drug's pricing unit (tablets/capsules, mL, or grams). Only from the user — never guess.");
+const UNITS: Record<string, string> = { EA: "tablets/capsules/units", ML: "mL", GM: "grams" };
 
 export const TOOLS = {
   search_insurance_knowledge: tool({
@@ -45,12 +56,14 @@ export const TOOLS = {
   }),
 
   lookup_drug_price: tool({
-    description: "Look up a prescription drug: generic name, brand names, and estimated cash prices for each strength. Accepts brand or generic names.",
+    description:
+      "Look up a prescription drug: generic name, brand names, and estimated cash prices for each strength. Accepts brand or generic names. The user also sees the full price list.",
     schema: z.object({ drug_name: DrugName, quantity: Quantity }),
     label: "Checking drug prices",
-    async run({ drug_name, quantity }) {
+    async run({ drug_name, quantity }, ctx) {
       const lookup = await lookupDrug(drug_name, quantity);
       if (!lookup) return { found: false };
+      ctx.cards.push({ kind: "prices", lookup });
       return {
         genericName: lookup.genericName,
         brandNames: lookup.brandNames,
@@ -60,6 +73,7 @@ export const TOOLS = {
         products: lookup.products.slice(0, 15).map((p) => ({
           description: p.description,
           brand: p.isBrand,
+          quantityUnit: UNITS[p.pricingUnit] ?? p.pricingUnit.toLowerCase(),
           estimatedCashPrice: p.estimatedCashPrice,
           specialty: p.isSpecialty,
         })),
@@ -106,21 +120,22 @@ export const TOOLS = {
     schema: z.object({}),
     label: "Reading your plan details",
     async run(_args, ctx) {
-      if (ctx.tier !== "plus") return { onFile: false, plusRequired: true, hint: "Saved plan details are part of MedAgent Plus (dashboard)." };
+      if (ctx.tier !== "plus") return { onFile: false, plusRequired: true, hint: "Saved plan details are part of MedAgent Plus (Your plan, in the account menu)." };
       const plan = await latestPlan(ctx.supabase);
-      if (!plan) return { onFile: false, hint: "The user can upload an EOB on the dashboard." };
+      if (!plan) return { onFile: false, hint: "The user can attach their EOB (PDF) right here in the chat with the paperclip button." };
       return { onFile: true, ...plan, id: undefined }; // the row id means nothing to the model
     },
   }),
 
   find_pharmacies: tool({
-    description: "Find pharmacies near a US ZIP code, nearest first.",
+    description: "Find pharmacies near a US ZIP code, nearest first. The user also sees them on a map with directions.",
     schema: z.object({ zip: z.string().regex(/^\d{5}$/).describe("5-digit US ZIP code") }),
     label: "Finding pharmacies",
     async run({ zip }, ctx) {
       const origin = await geocodeZip(zip);
       if (!origin) return { found: false };
       const pharmacies = await findPharmacies(origin, 5);
+      ctx.cards.push({ kind: "pharmacies", result: { origin, radiusKm: 5, pharmacies: limitPharmacies(pharmacies, ctx.tier) } });
       return {
         note: "From OpenStreetMap. In-network status and per-pharmacy prices are not known.",
         ...(ctx.tier === "free" && { note: "Free plan shows the 3 nearest pharmacies. Network status and prices are not known." }),

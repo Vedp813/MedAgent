@@ -44,8 +44,8 @@ One language (TypeScript), one backend service (Supabase), one deploy target (Ve
 | Pharmacy pricing | GoodRx API (applied, pending) | — |
 | Map | Leaflet + `react-leaflet` with OpenStreetMap tiles | Free, no key |
 | Mobile app | Installable PWA (`app/manifest.ts`, icons in `public/` + `app/apple-icon.png`). Same code as web. | Free, no app store |
-| Pharmacy locations | OpenStreetMap Overpass API (`amenity=pharmacy` + `healthcare=pharmacy`) | Free, no key |
-| ZIP → location | OpenStreetMap Nominatim (`postalcode=`, 1 req/s policy, cached 30 days) | Free, no key |
+| Pharmacy locations | OpenStreetMap: Nominatim place search → Photon (photon.komoot.io) → Overpass (main + maps.mail.ru mirror, raced) | Free, no key |
+| ZIP → location | Zippopotam.us (cached 30 days); Nominatim `postalcode=` as backup (its US ZIPs can be ~15 km off) | Free, no key |
 
 Why no Prisma: Prisma connects as a Postgres role that bypasses RLS. supabase-js runs queries as the
 logged-in user, so RLS actually enforces "users see only their own rows".
@@ -66,7 +66,8 @@ medagent/
 │   ├── page.tsx                  # Home: price-check form (public, plain GET form → /results)
 │   ├── login/                    # Login + signup form, server actions
 │   ├── auth/callback/route.ts    # Email confirmation landing
-│   ├── dashboard/page.tsx        # Protected
+│   ├── dashboard/                # Protected. layout.tsx (Navbar) + loading.tsx
+│   │   ├── page.tsx              # Ask (chat — also drug prices + pharmacy map) · plan/ (EOB) · account/ (export/delete)
 │   ├── results/                  # Protected — results page
 │   │   ├── page.tsx              # Layout + two <Suspense> streams
 │   │   ├── params.ts             # CheckParams (zod) for /results?drug=&quoted=&qty=&copay=&zip=&product=
@@ -78,11 +79,12 @@ medagent/
 │       ├── drugs/route.ts        # Drug lookup
 │       └── pharmacies/route.ts   # Pharmacy search
 ├── components/
-│   ├── search/                   # Home page search bar components
+│   ├── search/                   # PriceList (chat price card), EOBUpload (+ uploadEOB, shared with the chat)
 │   ├── map/                      # Map and pharmacy pin components
-│   ├── chat/                     # ChatPanel.tsx — streaming chat UI
+│   ├── chat/                     # ChatProvider (state + stream + EOB attach, in dashboard layout) + ChatPanel (UI)
 │   ├── pharmacy/                 # Pharmacy card and modal components
-│   └── ui/                       # Shared UI components (Notice)
+│   ├── nav/                      # Navbar (signed-in pages: logo · tabs · New check · UserMenu; tabs = bottom bar on phones)
+│   └── ui/                       # Shared UI: Logo (capsule mark = app/icon.svg), Notice, Spinner + LoadingCard, SubmitButton
 ├── lib/
 │   ├── services/
 │   │   ├── DrugPricingService.ts # Abstraction over all pricing APIs
@@ -106,7 +108,7 @@ medagent/
 ├── documents/
 │   └── sources.json              # RAG corpus: [{title, url}] — PDFs are downloaded at ingest, not stored in git
 ├── supabase/
-│   └── migrations/               # 20261004000000_init.sql, 20261011000000_hardening.sql — run in order in the SQL Editor
+│   └── migrations/               # 20261004000000_init.sql, 20261011000000_hardening.sql, 20261021000000_plans_off.sql — run in order in the SQL Editor
 ├── lib/tiers.ts                  # Free vs Plus: tierOf(), currentTier(), limitPharmacies(), PLUS_FEATURES
 ├── lib/redact.ts                 # redactPII(): SSN / email / phone / member ID out of chat messages
 ├── scripts/plan.ts               # `npm run plan -- <email> plus|free`, `npm run plan -- --waitlist`
@@ -321,18 +323,29 @@ UI: `components/chat/ChatPanel.tsx` — on the dashboard and under the diagnosis
 `check`, so "why was I charged this much?" needs no details). Input stays locked until the reply finishes.
 
 - History: `chat_sessions` / `chat_messages` (RLS). Last 20 messages go back to the model. Only final text is
-  stored (no tool calls). Sessions are per page load for now.
+  stored (no tool calls). State lives in `ChatProvider` in the dashboard layout, so it survives tab switches (even
+  mid-reply). On load, `latestChat()` restores the user's latest session (dashboard and /results share it);
+  "New chat" starts a new session.
+- EOB attach (paperclip, Plus only): same `uploadEOB()` as the Plan page → rule parser → saved row; the chat then
+  asks the model to explain it, and the model reads the structured fields via `get_my_plan` (PHI boundary holds).
 - Limit: 30 messages/user/day, counted from `CHAT_MESSAGE` audit rows.
 - Loop (`lib/ai/chat.ts`): `generateContentStream` with tool declarations → stream text parts as they arrive →
   if the model asked for tools, run them (in parallel), append the model's parts **verbatim** (Gemini 3 needs
   its thought signatures back) plus `functionResponse` parts, repeat. Max 4 tool rounds; the 5th call has no tools.
-- Models: Flash-Lite → Flash. If both fail *before any text was streamed* → `answerQuestion()` (cached RAG
-  answer, ends with Groq). Tested with both Gemini chat models disabled: answered via Groq in 5.4s with citations.
+- Models: Flash-Lite → Flash, one attempt each (no same-model retry). If both fail *before any text was streamed* →
+  `answerQuestion(..., { skipGemini: true })` (cached RAG answer straight from Groq — retrying Gemini there made a
+  503 answer take 40s). The UI shows "Busy — …" status while falling back. Tested with both Gemini chat models disabled: answered via Groq in 5.4s with citations.
   If a model fails mid-answer, the user gets the error (never two answers mixed together).
+- Cards (2026-10-21): `lookup_drug_price` and `find_pharmacies` push their full result to `ctx.cards`; the stream sends
+  `card` events and the chat shows `PriceList` / `PharmacyFinder` (map, list, "Use my location") inside the reply.
+  This replaced the Prices tab — the navbar is Check · Ask · Pharmacies (direct map search). Cards aren't stored (reload = text only).
+  `GET /api/drugs` has no UI caller any more.
 - Tools (`lib/ai/tools.ts`), all read-only and run as the signed-in user:
   `search_insurance_knowledge`, `lookup_drug_price`, `check_my_price` (→ DiagnosisEngine via `PriceCheck`),
   `get_my_plan`, `find_pharmacies`. Arguments are validated with the same Zod schema that declares the tool
   (`z.toJSONSchema(..., { io: "input" })`); invalid arguments or tool errors go back to the model as data.
+- Quantity is required in `lookup_drug_price` / `check_my_price` (no default 30): the model asks, in the drug's unit
+  (tablets, mL for insulin, grams). A guessed 30 priced Lantus SoloStar as 30 mL (~2 boxes) without saying so.
 - System prompt: numbers and reasons only from tools; the diagnosis is the engine's, the model only explains it
   ("possible" = worth checking); cite knowledge as [n]; never ask for member ID / SSN / name / DOB; plain text;
   follow the rules silently (early versions recited them as a disclaimer on every answer).
@@ -362,6 +375,9 @@ How it works:
 3. `estimatedCashPrice = unitCost × quantity + DISPENSING_FEE ($10.50)` — an estimate, labelled as such in the UI.
 4. `isSpecialty` = unitCost × quantity > $950 (CMS Part D specialty threshold; assumes a 30-day fill).
 
+RxNorm lookups try the top 4 approximate matches (the best one can be a retired concept: "lantus solostar" → 835226
+NotCurrent). Cache key `rxnorm2:`.
+
 Not built yet (spec'd originally): insurance price, coupons, zip-code pricing — need GoodRx. Priority stays:
 GoodRx (when approved) → NADAC → RxNorm for normalization.
 
@@ -386,9 +402,14 @@ File: `lib/services/PharmacyService.ts` (server-only), exposed as `GET /api/phar
   `{ id, name, lat, lng, distanceKm, address, phone, openingHours (raw OSM), driveThrough }`.
 - Privacy: Overpass only sees the location rounded to a ~1 km grid cell; we search radius + 1 km around the
   cell and filter by exact distance locally. Cached per cell 24h (`osm-pharmacies:<cell>:<m>`).
-- overpass-api.de sometimes returns 504 when busy: 3 attempts, 12s timeout each, 1.5s/3s backoff. Public mirrors
-  (kumi.systems, private.coffee) were tested and took minutes or failed — don't add them back. On total failure
-  the API returns 502 and the UI says "try again shortly".
+- Sources (changed 2026-10-21, when overpass-api.de timed out / 502'd for two days): Nominatim place search first
+  (~1–2s; max 40 places per query, 1 req/s policy, blocks busy IPs with 429 — Vercel IPs are shared). Then Photon
+  (~2s, max 50, no phone/hours). Then Overpass: overpass-api.de and the maps.mail.ru
+  mirror are asked at once, 10s hard deadline. kumi.systems / private.coffee took minutes or failed — don't add them.
+  On total failure the API returns 502 and the UI says "try again shortly".
+- ZIP → location: Zippopotam.us first (Nominatim put 60601 in Riverside, ~15 km from downtown Chicago), cache key
+  `zip2:`. Verified live 2026-10-21: 90037, 10001, 60601, 90007, 94103, 77002, 33130, 98101, 30303 → 12–36
+  pharmacies each, nearest 0.19–1.01 km; Photon alone (Nominatim forced to 429) → 14 for 90007.
 - Network status (in/out of the user's plan) is NOT known from OSM → `inNetwork: null` for DiagnosisEngine
   until insurer data or GoodRx is available. Ranking is distance only (no per-pharmacy prices yet).
 - OSM data can be stale (e.g. Rite Aid locations still listed after the 2025 closures). Don't hardcode fixes.
@@ -412,6 +433,10 @@ File: `lib/services/PharmacyService.ts` (server-only), exposed as `GET /api/phar
    `DRUG_SEARCH` + `EOB_READ`. Nothing is saved to `drug_searches` yet (dashboard history is still to do).
 
 ## Tiers and billing (Phase 10) — no payments yet
+
+**Switched off 2026-10-21:** `PLANS_ENABLED = false` in `lib/tiers.ts` → `tierOf()` returns `"plus"` for everyone, so
+every user gets every feature. The plan/waitlist card was removed (git history has it). Run
+`20261021000000_plans_off.sql` (Storage insert no longer needs `plan = 'plus'`). The table below is how it works when on.
 
 | | Free (Tier 1) | Plus (Tier 2) |
 |---|---|---|
@@ -586,8 +611,13 @@ Every API route calls `supabase.auth.getUser()` first and returns 401 if there i
   inputs `text-base` (≥16px, or iOS zooms in); buttons/inputs at least `h-11` (44px tap target);
   stack controls vertically on mobile; no horizontal scrolling
 
-Results page layout: three columns — pharmacy ranking list (280px) | map (fills remaining) | right panel (340px).
-The right panel is the diagnosis now; the chat (Phase 9) goes below it. Mobile order: diagnosis, map, list.
+- Loading: every dynamic route has a `loading.tsx` (without it, navigation waits for the whole server render and
+  looks frozen). Loaders say what we're waiting for (`LoadingCard label hint`), never a bare gray box.
+  Form buttons use `SubmitButton`; the home form is `next/form` so `/results/loading.tsx` is prefetched.
+
+Results page layout (2026-10-21): wide screens fit one screen — diagnosis (400px, scrolls on its own) | `ResultsTabs`
+("Ask about this" chat / "Pharmacies near ZIP" map, both kept mounted; PharmacyMap re-fits when its tab is shown).
+Phones: diagnosis, then the tabs, normal page scroll.
 
 ---
 

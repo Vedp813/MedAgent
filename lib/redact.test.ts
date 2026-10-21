@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { redactPII } from "./redact";
-import { limitPharmacies, tierOf } from "./tiers";
+import { limitPharmacies, PLANS_ENABLED, tierOf } from "./tiers";
 
 describe("redactPII", () => {
   it.each([
@@ -21,10 +21,10 @@ describe("redactPII", () => {
 });
 
 describe("tiers", () => {
-  it("is Plus only when app_metadata says so", () => {
+  it("is Plus only when app_metadata says so (everyone while plans are off)", () => {
     expect(tierOf({ app_metadata: { plan: "plus" } })).toBe("plus");
-    expect(tierOf({ app_metadata: {} })).toBe("free");
-    expect(tierOf(null)).toBe("free");
+    expect(tierOf({ app_metadata: {} })).toBe(PLANS_ENABLED ? "free" : "plus");
+    expect(tierOf(null)).toBe(PLANS_ENABLED ? "free" : "plus");
   });
 
   it("limits Free to the 3 nearest pharmacies", () => {

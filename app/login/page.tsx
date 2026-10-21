@@ -1,3 +1,5 @@
+import Logo from "@/components/ui/Logo";
+import SubmitButton from "@/components/ui/SubmitButton";
 import { safeNext } from "@/lib/safeNext";
 import { login, loginWithGoogle, signup } from "./actions";
 
@@ -7,7 +9,8 @@ export default async function LoginPage({ searchParams }: PageProps<"/login">) {
   const { error, message, next } = await searchParams;
 
   return (
-    <main className="flex flex-1 items-center justify-center p-4">
+    <main className="flex flex-1 flex-col items-center justify-center gap-6 p-4">
+      <Logo />
       <form className="w-full max-w-sm space-y-4 rounded-xl border-[0.5px] border-gray-300 bg-white p-6">
         <h1 className="text-xl font-medium">Sign in to MedAgent</h1>
         <input type="hidden" name="next" value={safeNext(next)} />
@@ -25,21 +28,22 @@ export default async function LoginPage({ searchParams }: PageProps<"/login">) {
         </label>
 
         <div className="flex gap-2">
-          <button formAction={login} className="flex-1 h-11 rounded-lg bg-teal px-4 font-medium text-white">
+          <SubmitButton formAction={login} pendingText="Logging in…" className="flex-1 h-11 rounded-lg bg-teal px-4 font-medium text-white">
             Log in
-          </button>
-          <button formAction={signup} className="flex-1 h-11 rounded-lg border-[0.5px] border-gray-300 px-4 font-medium">
+          </SubmitButton>
+          <SubmitButton formAction={signup} pendingText="Signing up…" className="flex-1 h-11 rounded-lg border-[0.5px] border-gray-300 px-4 font-medium">
             Sign up
-          </button>
+          </SubmitButton>
         </div>
 
-        <button
+        <SubmitButton
           formAction={loginWithGoogle}
           formNoValidate
+          pendingText="Opening Google…"
           className="w-full h-11 rounded-lg border-[0.5px] border-gray-300 px-4 font-medium"
         >
           Continue with Google
-        </button>
+        </SubmitButton>
       </form>
     </main>
   );

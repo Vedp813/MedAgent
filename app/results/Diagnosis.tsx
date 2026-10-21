@@ -79,13 +79,13 @@ export default async function Diagnosis({ check }: { check: CheckParams }) {
 
       {tier === "free" && (
         <Notice tone="warning">
-          This check doesn&apos;t know your deductible. With <Link href="/dashboard#plan" className="underline">MedAgent Plus</Link> it
+          This check doesn&apos;t know your deductible. With <Link href="/dashboard/plan" className="underline">MedAgent Plus</Link> it
           uses your EOB&apos;s deductible and out-of-pocket numbers.
         </Notice>
       )}
       {tier === "plus" && !plan && (
         <Notice tone="warning">
-          Add your plan details for a better answer — <Link href="/dashboard" className="underline">upload your EOB</Link> so we know
+          Add your plan details for a better answer — <Link href="/dashboard/plan" className="underline">upload your EOB</Link> so we know
           your deductible.
         </Notice>
       )}

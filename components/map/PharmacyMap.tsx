@@ -13,7 +13,19 @@ function ViewController({ origin, pharmacies, selectedId }: Omit<Props, "onSelec
   const map = useMap();
   useEffect(() => {
     const points: [number, number][] = [[origin.lat, origin.lng], ...pharmacies.map((p): [number, number] => [p.lat, p.lng])];
-    map.fitBounds(points, { padding: [24, 24], maxZoom: 15 });
+    const fit = () => map.fitBounds(points, { padding: [24, 24], maxZoom: 15 });
+    fit();
+    // The map can start inside a hidden tab (0×0): Leaflet then draws gray tiles and a wrong view.
+    // When the box gets a real size, tell Leaflet and fit again.
+    let wasHidden = map.getContainer().clientWidth === 0;
+    const observer = new ResizeObserver(() => {
+      map.invalidateSize();
+      const hidden = map.getContainer().clientWidth === 0;
+      if (wasHidden && !hidden) fit();
+      wasHidden = hidden;
+    });
+    observer.observe(map.getContainer());
+    return () => observer.disconnect();
   }, [map, origin, pharmacies]);
   useEffect(() => {
     const p = pharmacies.find((x) => x.id === selectedId);

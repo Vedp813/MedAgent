@@ -1,21 +1,39 @@
 import "server-only";
 import type { Content, Part } from "@google/genai";
+import type { SupabaseClient } from "@supabase/supabase-js";
 import type { CheckParams } from "@/app/results/params";
 import { CHAT_FALLBACK_MODEL, CHAT_MODEL, FAST_HTTP, genai } from "./gemini";
 import { answerQuestion, citedNumbers } from "./rag";
-import { declarations, runTool, TOOLS, type Source, type ToolContext, type ToolName } from "./tools";
+import { declarations, runTool, TOOLS, type Card, type Source, type ToolContext, type ToolName } from "./tools";
 
 // Streaming chat with tool use. Events go to the browser as newline-delimited JSON.
 export type ChatEvent =
   | { type: "text"; text: string }
   | { type: "tool"; label: string }
   | { type: "sources"; sources: Source[] }
+  | { type: "card"; card: Card }
   | { type: "done"; sessionId: string }
   | { type: "error"; error: string };
 
 export type ChatMessage = { role: "user" | "assistant"; content: string };
 
+// The user's latest conversation (RLS: own rows only), so the chat survives reloads and moving between pages.
+export async function latestChat(supabase: SupabaseClient, limit = 50): Promise<{ sessionId?: string; messages: ChatMessage[] }> {
+  const { data: session } = await supabase.from("chat_sessions").select("id").order("created_at", { ascending: false }).limit(1).maybeSingle();
+  if (!session) return { messages: [] };
+  const { data } = await supabase
+    .from("chat_messages")
+    .select("role, content")
+    .eq("session_id", session.id)
+    .order("created_at", { ascending: false })
+    .limit(limit);
+  return { sessionId: session.id, messages: ((data ?? []) as ChatMessage[]).reverse() };
+}
+
 const MAX_TOOL_ROUNDS = 4;
+// No per-model retry: the next model in the chain is the retry. A 503 "high demand" retried on the same model
+// cost ~10s each before reaching the fallback.
+const CHAT_HTTP = { ...FAST_HTTP, retryOptions: { attempts: 1 } };
 
 function systemPrompt(check?: Partial<CheckParams>) {
   const today = new Date().toISOString().slice(0, 10);
@@ -30,6 +48,8 @@ Rules:
 - check_my_price needs the exact product description: call lookup_drug_price first, or ask which strength is on their label.
 - For insurance terms and rules, call search_insurance_knowledge and end each sentence that uses it with the passage number, like [1].
 - If you need something to use a tool (a price, a ZIP code, a strength), ask the user for it.
+- Never assume a quantity. If the user hasn't said how much their prescription is for, ask before looking up a price, in the drug's unit: tablets or capsules, mL for insulin and liquids (e.g. "how many pens, or how many mL?"), grams for creams. Quote prices for that quantity and say the unit.
+- When the user asks where to fill it or which pharmacy is best, ask for their ZIP code if you don't have it, then find pharmacies near it. Say plainly that per-pharmacy prices and in-network status aren't available yet, so they should confirm with their plan which of these are in network.
 - Never ask for a member ID, Social Security number, full name or date of birth.
 - When you give a drug price, call it an estimate. Pharmacy network status is unknown — say so only if it matters to the answer.
 - Plain text only, no markdown or bullet symbols. Short paragraphs, under 150 words unless asked for more.
@@ -48,7 +68,7 @@ async function geminiTurn(model: string, contents: Content[], system: string, ct
       config: {
         systemInstruction: system,
         temperature: 0.3,
-        httpOptions: FAST_HTTP,
+        httpOptions: CHAT_HTTP,
         // Last round: no more tools, the model must answer with what it has.
         ...(round < MAX_TOOL_ROUNDS ? { tools: [{ functionDeclarations: declarations }] } : {}),
       },
@@ -77,6 +97,11 @@ async function geminiTurn(model: string, contents: Content[], system: string, ct
       }),
     );
     contents.push({ role: "user", parts: responses });
+    // Price list / map go to the screen right away. Counts as output: a later failure must not start a second answer.
+    for (const card of ctx.cards.splice(0)) {
+      streamed.any = true;
+      send({ type: "card", card });
+    }
   }
   return text;
 }
@@ -94,11 +119,13 @@ export async function runChat(opts: {
   let lastError: unknown;
 
   for (const model of [CHAT_MODEL, CHAT_FALLBACK_MODEL]) {
+    if (lastError) send({ type: "tool", label: "Busy — trying another model" });
     const contents: Content[] = [
       ...history.map((m): Content => ({ role: m.role === "assistant" ? "model" : "user", parts: [{ text: m.content }] })),
       { role: "user", parts: [{ text: message }] },
     ];
     ctx.sources.length = 0;
+    ctx.cards.length = 0;
     try {
       const text = await geminiTurn(model, contents, system, ctx, send, streamed);
       if (!text.trim()) throw new Error(`Empty answer from ${model}`);
@@ -112,7 +139,8 @@ export async function runChat(opts: {
 
   // Both Gemini models failed before saying anything → the Phase 8 knowledge answer (cached; ends with Groq).
   console.error("chat: Gemini unavailable, falling back to knowledge answer", lastError);
-  const fallback = await answerQuestion(message);
+  send({ type: "tool", label: "Busy — answering from the knowledge base" });
+  const fallback = await answerQuestion(message, { skipGemini: true });
   send({ type: "text", text: fallback.answer });
   if (fallback.sources.length) send({ type: "sources", sources: fallback.sources });
   return fallback.answer;

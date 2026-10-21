@@ -28,10 +28,11 @@ export async function retrieveContext(query: string, k = 5): Promise<Passage[]> 
     .map((r) => ({ content: r.content, title: r.metadata.title, url: r.metadata.url, similarity: r.similarity }));
 }
 
-// Gemini Flash → Gemini Flash-Lite → Groq (if GROQ_API_KEY is set). Free tiers hit 503/429 at busy times.
-async function complete(system: string, user: string): Promise<string> {
-  let lastError: unknown;
-  for (const model of [CHAT_MODEL, CHAT_FALLBACK_MODEL]) {
+// Gemini Flash-Lite → Gemini Flash → Groq (if GROQ_API_KEY is set). Free tiers hit 503/429 at busy times.
+// skipGemini: the chat just saw both Gemini models fail — asking them again only adds ~20s before Groq.
+async function complete(system: string, user: string, skipGemini = false): Promise<string> {
+  let lastError: unknown = new Error("Gemini skipped and GROQ_API_KEY not set");
+  for (const model of skipGemini ? [] : [CHAT_MODEL, CHAT_FALLBACK_MODEL]) {
     try {
       const res = await genai.models.generateContent({ model, contents: user, config: { systemInstruction: system, temperature: 0.2, httpOptions: FAST_HTTP } });
       if (res.text?.trim()) return res.text.trim();
@@ -62,16 +63,16 @@ export const citedNumbers = (answer: string) =>
 const PROMPT_VERSION = 2;
 export const questionKey = (q: string) => `qa:v${PROMPT_VERSION}:${q.toLowerCase().replace(/\s+/g, " ").replace(/[?.!\s]+$/, "").trim()}`;
 
-export function answerQuestion(question: string): Promise<Answer> {
-  return cached(questionKey(question), 7 * 86_400_000, () => answerFresh(question));
+export function answerQuestion(question: string, opts: { skipGemini?: boolean } = {}): Promise<Answer> {
+  return cached(questionKey(question), 7 * 86_400_000, () => answerFresh(question, opts.skipGemini));
 }
 
-async function answerFresh(question: string): Promise<Answer> {
+async function answerFresh(question: string, skipGemini?: boolean): Promise<Answer> {
   const passages = await retrieveContext(question);
   if (!passages.length) return { answer: NOT_FOUND, sources: [] };
 
   const context = passages.map((p, i) => `[${i + 1}] (${p.title})\n${p.content}`).join("\n\n");
-  const answer = await complete(SYSTEM, `Passages:\n${context}\n\nQuestion: ${question}`);
+  const answer = await complete(SYSTEM, `Passages:\n${context}\n\nQuestion: ${question}`, skipGemini);
 
   // List the sources the answer cites. If the model cited nothing, still show which documents it was given
   // (one entry per document) — an answer is never shown without its sources.

@@ -1,10 +1,12 @@
 "use client";
 
 import { useState } from "react";
+import Spinner from "@/components/ui/Spinner";
+import SubmitButton from "@/components/ui/SubmitButton";
 import { createClient } from "@/lib/supabase/client";
 import type { EOBFields } from "@/lib/services/EOBParser";
 
-const LABELS: Record<keyof EOBFields, string> = {
+export const LABELS: Record<keyof EOBFields, string> = {
   planName: "Plan name",
   planYear: "Plan year",
   deductibleTotal: "Deductible ($)",
@@ -14,6 +16,23 @@ const LABELS: Record<keyof EOBFields, string> = {
   formularyTier: "Formulary tier",
 };
 const TEXT_FIELDS: (keyof EOBFields)[] = ["planName", "formularyTier"];
+
+// Shared with the chat's attach button. The PDF goes straight from the browser to the private bucket — never
+// through our server — then /api/eob parses it with rules (no LLM) and deletes it.
+export async function uploadEOB(file: File, userId: string): Promise<{ id: string; fields: EOBFields } | { error: string }> {
+  if (file.type !== "application/pdf") return { error: "Please choose a PDF file." };
+  if (file.size > 10 * 1024 * 1024) return { error: "PDF must be under 10 MB." };
+  try {
+    const storagePath = `${userId}/${crypto.randomUUID()}.pdf`;
+    const { error } = await createClient().storage.from("eobs").upload(storagePath, file, { contentType: "application/pdf" });
+    if (error) return { error: "Upload failed. Please try again." };
+    const res = await fetch("/api/eob", { method: "POST", body: JSON.stringify({ storagePath }) });
+    const json = await res.json();
+    return res.ok ? json : { error: json.error };
+  } catch {
+    return { error: "Couldn't reach MedAgent. Check your connection and try again." };
+  }
+}
 
 type State =
   | { step: "idle" | "working"; error?: string }
@@ -25,19 +44,10 @@ export default function EOBUpload({ userId }: { userId: string }) {
 
   async function upload(file: File | undefined) {
     if (!file) return;
-    if (file.type !== "application/pdf") return setState({ step: "idle", error: "Please choose a PDF file." });
-    if (file.size > 10 * 1024 * 1024) return setState({ step: "idle", error: "PDF must be under 10 MB." });
-
     setState({ step: "working" });
-    // The PDF goes straight from the browser to the private bucket — never through our server.
-    const storagePath = `${userId}/${crypto.randomUUID()}.pdf`;
-    const { error } = await createClient().storage.from("eobs").upload(storagePath, file, { contentType: "application/pdf" });
-    if (error) return setState({ step: "idle", error: "Upload failed. Please try again." });
-
-    const res = await fetch("/api/eob", { method: "POST", body: JSON.stringify({ storagePath }) });
-    const json = await res.json();
-    if (!res.ok) return setState({ step: "idle", error: json.error });
-    setState({ step: "review", id: json.id, fields: json.fields, saved: false });
+    const result = await uploadEOB(file, userId);
+    if ("error" in result) return setState({ step: "idle", error: result.error });
+    setState({ step: "review", id: result.id, fields: result.fields, saved: false });
   }
 
   async function save(form: FormData) {
@@ -82,7 +92,9 @@ export default function EOBUpload({ userId }: { userId: string }) {
         {state.error && <p className="rounded-lg bg-danger-bg px-3 py-2 text-sm text-danger">{state.error}</p>}
         {state.saved && <p className="rounded-lg bg-success-bg px-3 py-2 text-sm text-success">Saved.</p>}
         <div className="flex gap-2">
-          <button className="h-11 rounded-lg bg-teal px-4 font-medium text-white">Save details</button>
+          <SubmitButton pendingText="Saving…" className="h-11 rounded-lg bg-teal px-4 font-medium text-white">
+            Save details
+          </SubmitButton>
           <button type="button" onClick={() => setState({ step: "idle" })} className="h-11 rounded-lg border-[0.5px] border-gray-300 px-4 font-medium">
             Upload another
           </button>
@@ -99,7 +111,10 @@ export default function EOBUpload({ userId }: { userId: string }) {
         onDrop={(e) => { e.preventDefault(); setDragging(false); upload(e.dataTransfer.files[0]); }}
         className={`flex cursor-pointer flex-col items-center gap-1 rounded-xl border-[0.5px] border-dashed bg-white p-8 text-center ${dragging ? "border-teal" : "border-gray-300"}`}
       >
-        <span className="font-medium">{state.step === "working" ? "Reading your EOB…" : "Upload your EOB (PDF)"}</span>
+        <span className="flex items-center gap-2 font-medium">
+          {state.step === "working" && <Spinner className="text-teal" />}
+          {state.step === "working" ? "Uploading and reading your EOB…" : "Upload your EOB (PDF)"}
+        </span>
         <span className="text-sm text-gray-600">Drag and drop, or click to choose. Use a sample EOB — not a real one yet.</span>
         <input type="file" accept="application/pdf" className="sr-only" disabled={state.step === "working"} onChange={(e) => upload(e.target.files?.[0])} />
       </label>

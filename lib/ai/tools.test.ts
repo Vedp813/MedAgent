@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { declarations, runTool, type ToolContext } from "./tools";
 
 // No network: these only exercise declarations and argument validation, which happen before any tool runs.
-const ctx: ToolContext = { supabase: {} as ToolContext["supabase"], sources: [], tier: "free" };
+const ctx: ToolContext = { supabase: {} as ToolContext["supabase"], sources: [], cards: [], tier: "free" };
 
 describe("tool declarations", () => {
   it("declares every tool with a JSON-schema object Gemini accepts", () => {
@@ -21,7 +21,9 @@ describe("tool declarations", () => {
 
   it("marks fields with defaults or .optional() as not required", () => {
     const check = declarations.find((d) => d.name === "check_my_price")!.parametersJsonSchema as { required: string[] };
-    expect(check.required.sort()).toEqual(["drug_name", "product_description", "quoted_price"]);
+    expect(check.required.sort()).toEqual(["drug_name", "product_description", "quantity", "quoted_price"]); // quantity: never guessed
+    const lookup = declarations.find((d) => d.name === "lookup_drug_price")!.parametersJsonSchema as { required: string[] };
+    expect(lookup.required.sort()).toEqual(["drug_name", "quantity"]);
   });
 });
 
