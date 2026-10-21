@@ -68,7 +68,8 @@ medagent/
 │   ├── auth/callback/route.ts    # Email confirmation landing
 │   ├── dashboard/                # Protected. layout.tsx (Navbar) + loading.tsx
 │   │   ├── page.tsx              # Ask (chat — also drug prices + pharmacy map) · plan/ (EOB) · account/ (export/delete)
-│   ├── results/                  # Protected — results page
+│   ├── pharmacies/page.tsx       # Public pharmacy search (map + list)
+│   ├── results/                  # Public — results page (chat needs login)
 │   │   ├── page.tsx              # Layout + two <Suspense> streams
 │   │   ├── params.ts             # CheckParams (zod) for /results?drug=&quoted=&qty=&copay=&zip=&product=
 │   │   ├── Diagnosis.tsx         # lookupDrug → strength picker → latest EOB → diagnose()
@@ -83,7 +84,7 @@ medagent/
 │   ├── map/                      # Map and pharmacy pin components
 │   ├── chat/                     # ChatProvider (state + stream + EOB attach, in dashboard layout) + ChatPanel (UI)
 │   ├── pharmacy/                 # Pharmacy card and modal components
-│   ├── nav/                      # Navbar (signed-in pages: logo · tabs · New check · UserMenu; tabs = bottom bar on phones)
+│   ├── nav/                      # Navbar (every page: logo · Check/Ask/Pharmacies · UserMenu or LoginLink; bottom bar on phones)
 │   └── ui/                       # Shared UI: Logo (capsule mark = app/icon.svg), Notice, Spinner + LoadingCard, SubmitButton
 ├── lib/
 │   ├── services/
@@ -423,9 +424,13 @@ File: `lib/services/PharmacyService.ts` (server-only), exposed as `GET /api/phar
 ## Price check flow (Phases 6–7)
 
 1. `/` (public): drug, amount charged, quantity, copay on card (optional), ZIP (optional). A GET form → `/results?...`.
-2. Logged out → `proxy.ts` redirects to `/login?next=<results url>`. `next` is carried through password login,
-   Google OAuth and email confirmation (`/auth/callback?next=`). Always pass it through `safeNext()`
-   (`lib/safeNext.ts`), which only allows same-site paths and blocks open redirects. Tested.
+2. Public since 2026-10-21: `/`, `/results`, `/pharmacies` and `GET /api/pharmacies` work logged out (no saved
+   plan → copay-only diagnosis, no audit rows). Only `/dashboard*` (Ask, plan, account) is protected in `proxy.ts`.
+   On /results a logged-out user sees "Log in to chat" → `/login?next=<this results URL>`, so the check survives.
+   `next` is kept on every redirect back to /login (wrong password, sign-up message). Google and email confirmation
+   carry it in the `auth_next` cookie (1h), not in the callback URL — Supabase falls back to the Site URL when a
+   redirect URL with `?next=` isn't allow-listed. Allow-list `<origin>/auth/callback` for localhost and production.
+   Always pass `next` through `safeNext()` (`lib/safeNext.ts`): same-site paths only, no open redirects. Tested.
 3. `/results`: `Diagnosis` and `NearbyPharmacies` stream in separately (`<Suspense>`), because NADAC and Overpass
    can each take seconds. No `product` param → strength picker ("Which one did you get?") with links that add it.
 4. Diagnosis input: the chosen product's estimated cash price, the same-strength generic, the user's **latest**
@@ -592,7 +597,8 @@ Day 1 launch: Tier 1 + Tier 2 only. Build Tier 3 and 4 after first 500 users.
 | `/api/drugs` | Drug lookup and price check (GET) |
 | `/api/pharmacies` | Nearby pharmacy search (GET) |
 
-Every API route calls `supabase.auth.getUser()` first and returns 401 if there is no user.
+Every API route calls `supabase.auth.getUser()` first and returns 401 if there is no user — except
+`GET /api/pharmacies` (public: no user data, cached per ~1 km cell).
 
 ---
 

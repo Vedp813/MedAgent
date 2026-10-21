@@ -4,6 +4,7 @@ import Link, { useLinkStatus } from "next/link";
 import { usePathname } from "next/navigation";
 import Logo from "@/components/ui/Logo";
 import Spinner from "@/components/ui/Spinner";
+import LoginLink from "./LoginLink";
 import UserMenu from "./UserMenu";
 
 // Check = "why was I charged this?" (the price-check form on /). Ask = the chat, which also does drug prices
@@ -12,7 +13,7 @@ import UserMenu from "./UserMenu";
 const TABS = [
   { href: "/", label: "Check", icon: ["M5 2h14v20l-3-2-2 2-2-2-2 2-2-2-3 2z", "M9 7h6", "M9 11h6", "M9 15h4"] },
   { href: "/dashboard", label: "Ask", icon: ["M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"] },
-  { href: "/dashboard/pharmacies", label: "Pharmacies", icon: ["M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0z", "M12 7a3 3 0 1 0 0 6 3 3 0 1 0 0-6z"] },
+  { href: "/pharmacies", label: "Pharmacies", icon: ["M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0z", "M12 7a3 3 0 1 0 0 6 3 3 0 1 0 0-6z"] },
 ];
 
 // Swaps the icon for a spinner while that tab's page is loading — same size, so nothing shifts.
@@ -47,10 +48,10 @@ function Tabs({ className, item }: { className: string; item: (active: boolean) 
   );
 }
 
-// Top bar on every signed-in page. Wide screens: logo · tabs · avatar.
+// Top bar on every page. Wide screens: logo · tabs · avatar (or "Log in" when signed out).
 // Phones: logo · avatar on top, tabs in a bottom bar (thumb reach, like a native app) —
-// pages under it add bottom padding (pb-24).
-export default function Navbar({ email }: { email: string }) {
+// pages under it add bottom padding (pb-24). Check and Pharmacies are public; Ask needs login (proxy.ts).
+export default function Navbar({ email }: { email?: string }) {
   return (
     <>
       <header className="sticky top-0 z-1100 border-b-[0.5px] border-gray-300 bg-white/95 backdrop-blur">
@@ -66,7 +67,11 @@ export default function Navbar({ email }: { email: string }) {
             }
           />
           <div className="ml-auto">
-            <UserMenu email={email} />
+            {email !== undefined ? (
+              <UserMenu email={email} />
+            ) : (
+              <LoginLink className="flex h-10 items-center rounded-lg border-[0.5px] border-gray-300 bg-white px-4 text-sm hover:border-teal" />
+            )}
           </div>
         </nav>
       </header>

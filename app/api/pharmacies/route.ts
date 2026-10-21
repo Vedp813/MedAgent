@@ -10,10 +10,11 @@ const Query = z.union([
 ]);
 
 // GET /api/pharmacies?lat=..&lng=..  or  ?zip=90007   (optional &radiusKm=5)
+// Public (2026-10-21): pharmacy search works logged out. It holds no user data, and results are cached per ~1 km
+// cell, so the free map services see little traffic. ponytail: no per-IP limit; add one if it's abused.
 export async function GET(request: NextRequest) {
   const supabase = await createClient();
   const { data } = await supabase.auth.getUser();
-  if (!data.user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
   const query = Query.safeParse(Object.fromEntries(request.nextUrl.searchParams));
   if (!query.success) return NextResponse.json({ error: "Share your location or enter a 5-digit ZIP code" }, { status: 400 });

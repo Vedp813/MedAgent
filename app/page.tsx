@@ -1,7 +1,5 @@
 import Form from "next/form";
-import Link from "next/link";
 import Navbar from "@/components/nav/Navbar";
-import Logo from "@/components/ui/Logo";
 import Notice from "@/components/ui/Notice";
 import SubmitButton from "@/components/ui/SubmitButton";
 import { createClient } from "@/lib/supabase/server";
@@ -23,18 +21,7 @@ export default async function Home({ searchParams }: PageProps<"/">) {
 
   return (
     <>
-      {data?.claims ? (
-        <Navbar email={typeof email === "string" ? email : ""} />
-      ) : (
-        <header className="border-b-[0.5px] border-gray-300 bg-white">
-          <div className="flex h-16 items-center justify-between px-4 sm:px-6">
-            <Logo />
-            <Link href="/login" className="flex h-10 items-center rounded-lg border-[0.5px] border-gray-300 bg-white px-4 text-sm">
-              Log in
-            </Link>
-          </div>
-        </header>
-      )}
+      <Navbar email={data?.claims ? (typeof email === "string" ? email : "") : undefined} />
       <main className="mx-auto w-full max-w-xl space-y-8 px-4 pt-6 pb-24 sm:pt-12">
         <section className="space-y-2">
           <h1 className="text-3xl font-medium sm:text-4xl">Your card says $10. The pharmacy says $250.</h1>
@@ -119,7 +106,7 @@ export default async function Home({ searchParams }: PageProps<"/">) {
           <SubmitButton pendingText="Checking…" className="h-12 w-full rounded-lg bg-teal font-medium text-white">
             Explain my price
           </SubmitButton>
-          {!data?.claims && <p className="text-center text-xs text-gray-500">Free. You&apos;ll be asked to log in to see your results.</p>}
+          {!data?.claims && <p className="text-center text-xs text-gray-500">Free, no account needed. Log in only to chat about your results.</p>}
         </Form>
 
         <ol className="space-y-3">

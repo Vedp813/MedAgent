@@ -16,9 +16,9 @@ import ResultsTabs from "./ResultsTabs";
 const usd = (n: number) => n.toLocaleString("en-US", { style: "currency", currency: "USD" });
 
 export default async function Results({ searchParams }: PageProps<"/results">) {
+  // Public page: anyone can run a check. Only the chat needs an account.
   const user = await getUser();
-  if (!user) redirect("/login?next=/results");
-  const chat = await latestChat(await createClient());
+  const chat = user ? await latestChat(await createClient()) : null;
 
   const parsed = parseCheck(await searchParams);
   if (!parsed.success) redirect("/?error=check");
@@ -26,7 +26,7 @@ export default async function Results({ searchParams }: PageProps<"/results">) {
 
   return (
     <>
-      <Navbar email={user.email ?? ""} />
+      <Navbar email={user ? (user.email ?? "") : undefined} />
       {/* Wide screens: exactly one screen tall (minus the navbar); the diagnosis and the right panel scroll on their own.
           Phones: diagnosis, then the tabs, in a normal scrolling page. */}
       <main className="mx-auto flex w-full max-w-7xl flex-col gap-4 px-4 pt-6 pb-24 sm:px-6 lg:h-[calc(100dvh-4rem-1px)] lg:pb-6">
@@ -58,9 +58,26 @@ export default async function Results({ searchParams }: PageProps<"/results">) {
             <ResultsTabs
               pharmacyLabel={check.zip ? `Pharmacies near ${check.zip}` : "Pharmacies"}
               chat={
-                <ChatProvider check={check} userId={user.id} tier={tierOf(user)} initial={chat}>
-                  <ChatPanel fill suggestions={["Why was I charged this much?", "Is there a cheaper option?", "What should I ask the pharmacist?"]} />
-                </ChatProvider>
+                user && chat ? (
+                  <ChatProvider check={check} userId={user.id} tier={tierOf(user)} initial={chat}>
+                    <ChatPanel fill suggestions={["Why was I charged this much?", "Is there a cheaper option?", "What should I ask the pharmacist?"]} />
+                  </ChatProvider>
+                ) : (
+                  // Logged out: the login comes back to this exact URL, so the check (drug, price, strength, ZIP) stays.
+                  <div className="flex h-full flex-col items-center justify-center gap-3 rounded-xl border-[0.5px] border-gray-300 bg-white p-6 text-center">
+                    <p className="font-medium">Ask MedAgent about this price</p>
+                    <p className="max-w-sm text-sm text-gray-600">
+                      &quot;Why was I charged this much?&quot;, &quot;Is there a cheaper option?&quot; — log in to chat. You&apos;ll come right back
+                      to this check.
+                    </p>
+                    <Link
+                      href={`/login?next=${encodeURIComponent(checkHref("/results", check))}`}
+                      className="flex h-11 items-center rounded-lg bg-teal px-5 font-medium text-white"
+                    >
+                      Log in to chat
+                    </Link>
+                  </div>
+                )
               }
               pharmacies={
                 <Suspense

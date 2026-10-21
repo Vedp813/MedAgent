@@ -1,7 +1,8 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 
-const PROTECTED = ["/dashboard", "/results"];
+// Check (/), /results and /pharmacies are public; the chat (Ask) and the user's plan/account need login.
+const PROTECTED = ["/dashboard"];
 
 // Content-Security-Policy with a fresh nonce per request (Next.js 16 guide): only our own scripts can run,
 // so injected <script> tags are blocked. Next applies the nonce to its scripts automatically.
