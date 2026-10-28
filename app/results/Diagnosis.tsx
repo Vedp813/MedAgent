@@ -4,7 +4,7 @@ import type { Finding } from "@/lib/services/DiagnosisEngine";
 import { lookupDrug, type DrugLookup } from "@/lib/services/DrugPricingService";
 import { diagnoseProduct, latestPlan } from "@/lib/services/PriceCheck";
 import { currentTier } from "@/lib/tiers";
-import { createClient, getUser } from "@/lib/supabase/server";
+import { createClient } from "@/lib/supabase/server";
 import { checkHref, type CheckParams } from "./params";
 
 const usd = (n: number) => n.toLocaleString("en-US", { style: "currency", currency: "USD" });
@@ -29,12 +29,10 @@ export default async function Diagnosis({ check }: { check: CheckParams }) {
   const product = lookup.products.find((p) => p.description === check.product);
   if (!product) return <StrengthPicker lookup={lookup} check={check} />;
 
-  // Public page: logged out = no saved plan (copay-only diagnosis) and no audit row (audit_log needs a user).
   const supabase = await createClient();
-  const user = await getUser();
-  const tier = user ? await currentTier(supabase) : "free";
-  const plan = user && tier === "plus" ? await latestPlan(supabase) : null; // the deductible engine is a Plus feature
-  if (user) await supabase.from("audit_log").insert({ action: "DRUG_SEARCH" });
+  const tier = await currentTier(supabase);
+  const plan = tier === "plus" ? await latestPlan(supabase) : null; // the deductible engine is a Plus feature
+  await supabase.from("audit_log").insert({ action: "DRUG_SEARCH" });
   const d = diagnoseProduct(lookup, product, plan, check);
 
   const overcharged = d.overcharge !== null && d.overcharge > 0;
@@ -79,22 +77,13 @@ export default async function Diagnosis({ check }: { check: CheckParams }) {
         </div>
       )}
 
-      {!user && (
-        <Notice tone="warning">
-          This check doesn&apos;t know your deductible.{" "}
-          <Link href="/login?next=/dashboard/plan" className="underline">
-            Log in and add your plan
-          </Link>{" "}
-          for an answer that uses your deductible and out-of-pocket numbers.
-        </Notice>
-      )}
-      {user && tier === "free" && (
+      {tier === "free" && (
         <Notice tone="warning">
           This check doesn&apos;t know your deductible. With <Link href="/dashboard/plan" className="underline">MedAgent Plus</Link> it
           uses your EOB&apos;s deductible and out-of-pocket numbers.
         </Notice>
       )}
-      {user && tier === "plus" && !plan && (
+      {tier === "plus" && !plan && (
         <Notice tone="warning">
           Add your plan details for a better answer — <Link href="/dashboard/plan" className="underline">upload your EOB</Link> so we know
           your deductible.
