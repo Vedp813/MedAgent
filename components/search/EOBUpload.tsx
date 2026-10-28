@@ -84,7 +84,7 @@ export default function EOBUpload({ userId }: { userId: string }) {
                 min={0}
                 defaultValue={state.fields[key] ?? ""}
                 placeholder="Not found"
-                className="h-11 w-full rounded-lg border-[0.5px] border-gray-300 px-3 text-base outline-none focus:border-teal"
+                className="h-11 w-full rounded-lg border-[0.5px] border-gray-300 px-3 text-base outline-none focus:border-brand"
               />
             </label>
           ))}
@@ -92,7 +92,7 @@ export default function EOBUpload({ userId }: { userId: string }) {
         {state.error && <p className="rounded-lg bg-danger-bg px-3 py-2 text-sm text-danger">{state.error}</p>}
         {state.saved && <p className="rounded-lg bg-success-bg px-3 py-2 text-sm text-success">Saved.</p>}
         <div className="flex gap-2">
-          <SubmitButton pendingText="Saving…" className="h-11 rounded-lg bg-teal px-4 font-medium text-white">
+          <SubmitButton pendingText="Saving…" className="h-11 rounded-lg bg-brand px-4 font-medium text-on-brand">
             Save details
           </SubmitButton>
           <button type="button" onClick={() => setState({ step: "idle" })} className="h-11 rounded-lg border-[0.5px] border-gray-300 px-4 font-medium">
@@ -109,10 +109,10 @@ export default function EOBUpload({ userId }: { userId: string }) {
         onDragOver={(e) => { e.preventDefault(); setDragging(true); }}
         onDragLeave={() => setDragging(false)}
         onDrop={(e) => { e.preventDefault(); setDragging(false); upload(e.dataTransfer.files[0]); }}
-        className={`flex cursor-pointer flex-col items-center gap-1 rounded-xl border-[0.5px] border-dashed bg-white p-8 text-center ${dragging ? "border-teal" : "border-gray-300"}`}
+        className={`flex cursor-pointer flex-col items-center gap-1 rounded-xl border-[0.5px] border-dashed bg-white p-8 text-center ${dragging ? "border-brand" : "border-gray-300"}`}
       >
         <span className="flex items-center gap-2 font-medium">
-          {state.step === "working" && <Spinner className="text-teal" />}
+          {state.step === "working" && <Spinner className="text-brand-ink" />}
           {state.step === "working" ? "Uploading and reading your EOB…" : "Upload your EOB (PDF)"}
         </span>
         <span className="text-sm text-gray-600">Drag and drop, or click to choose. Use a sample EOB — not a real one yet.</span>

@@ -6,7 +6,7 @@ import { createClient } from "@/lib/supabase/server";
 
 // Delete everything we hold about the user, then the account itself.
 export async function deleteAccount(formData: FormData) {
-  if (formData.get("confirm") !== "DELETE") redirect("/dashboard/account?error=Type DELETE to confirm");
+  if (formData.get("confirm") !== "DELETE") redirect("/account?error=Type DELETE to confirm");
 
   const supabase = await createClient();
   const { data } = await supabase.auth.getUser();
@@ -18,6 +18,8 @@ export async function deleteAccount(formData: FormData) {
   if (files?.length) await supabase.storage.from("eobs").remove(files.map((f) => `${user.id}/${f.name}`));
   await supabase.from("chat_sessions").delete().eq("user_id", user.id);
   await supabase.from("eob_documents").delete().eq("user_id", user.id);
+  await supabase.from("eob_statements").delete().eq("user_id", user.id);
+  await supabase.from("plans").delete().eq("user_id", user.id);
   await supabase.from("drug_searches").delete().eq("user_id", user.id);
   await supabase.from("audit_log").insert({ action: "ACCOUNT_DELETE" });
 
@@ -26,7 +28,7 @@ export async function deleteAccount(formData: FormData) {
   const { error } = await admin().auth.admin.deleteUser(user.id);
   if (error) {
     console.error("account delete failed", error);
-    redirect("/dashboard/account?error=Your data was deleted, but the account itself could not be removed. Please try again later.");
+    redirect("/account?error=Your data was deleted, but the account itself could not be removed. Please try again later.");
   }
   await supabase.auth.signOut();
   redirect("/?message=Your account and data were deleted");

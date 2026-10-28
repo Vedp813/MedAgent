@@ -6,10 +6,10 @@ export default function manifest(): MetadataRoute.Manifest {
     name: "MedAgent",
     short_name: "MedAgent",
     description: "Find out why your prescription costs more than your copay — and where it's cheaper.",
-    start_url: "/dashboard",
+    start_url: "/ask",
     display: "standalone",
-    background_color: "#F9FAFB",
-    theme_color: "#1D9E75",
+    background_color: "#F4F5F8",
+    theme_color: "#FF7A1F",
     icons: [
       { src: "/icon-192.png", sizes: "192x192", type: "image/png" },
       { src: "/icon-512.png", sizes: "512x512", type: "image/png" },

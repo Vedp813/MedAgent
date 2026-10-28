@@ -1,8 +1,9 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 
-// Check (/), /results and /pharmacies are public; the chat (Ask) and the user's plan/account need login.
-const PROTECTED = ["/dashboard"];
+// Visible to everyone: Check (/) and Pharmacies (/pharmacies). Anything that shows results needs login: /results,
+// the chat (/ask) and account (/account), and a pharmacy search (/api/pharmacies, 401). The login returns to `next`.
+const PROTECTED = ["/ask", "/account", "/results"];
 
 // Content-Security-Policy with a fresh nonce per request (Next.js 16 guide): only our own scripts can run,
 // so injected <script> tags are blocked. Next applies the nonce to its scripts automatically.
@@ -11,9 +12,15 @@ function contentSecurityPolicy(nonce: string) {
   const supabase = process.env.NEXT_PUBLIC_SUPABASE_URL!;
   return [
     "default-src 'self'",
-    `script-src 'self' 'nonce-${nonce}' 'strict-dynamic'${dev ? " 'unsafe-eval'" : ""}`,
+    // 'wasm-unsafe-eval': on-device OCR (Tesseract) and embeddings (ONNX Runtime) compile WebAssembly. It allows
+    // WASM only — not eval() of JavaScript. Their scripts load from /vendor via import() from our nonced bundle.
+    `script-src 'self' 'nonce-${nonce}' 'strict-dynamic' 'wasm-unsafe-eval'${dev ? " 'unsafe-eval'" : ""}`,
+    // OCR, pdf.js and ONNX Runtime run in workers from /vendor (same origin); ONNX Runtime may also spawn a blob: worker.
+    "worker-src 'self' blob:",
     // Dev injects <style> tags without a nonce; a nonce would make browsers ignore 'unsafe-inline'.
     dev ? "style-src 'self' 'unsafe-inline'" : `style-src 'self' 'nonce-${nonce}'`,
+    // style="…" attributes (animation stagger, progress width). Attributes can't run code; <style> blocks stay nonce-only.
+    "style-src-attr 'unsafe-inline'",
     "img-src 'self' blob: data: https://tile.openstreetmap.org",
     "font-src 'self'",
     `connect-src 'self' ${supabase}${dev ? " ws:" : ""}`, // browser → Supabase Storage (EOB upload)

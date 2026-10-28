@@ -7,6 +7,6 @@ describe("safeNext", () => {
   });
 
   it.each(["//evil.com", "/\\evil.com", "https://evil.com", "evil", "", null, undefined, ["/x"]])("rejects %j", (bad) => {
-    expect(safeNext(bad)).toBe("/dashboard");
+    expect(safeNext(bad)).toBe("/ask");
   });
 });

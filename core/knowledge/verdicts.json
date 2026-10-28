@@ -1,0 +1,46 @@
+{
+  "copay_card": {
+    "headline": "Use the {program}: about {shouldPay}",
+    "action": "Show the pharmacist the {program} and ask them to run it after your insurance. Get the card from the drug maker's site below."
+  },
+  "cheaper_price": {
+    "headline": "Pay about {shouldPay} with {priceLabel}",
+    "action": "{priceLabel} lists this at {shouldPay}. Paying this way usually doesn't count toward your deductible."
+  },
+  "plan_cost": {
+    "headline": "You should pay about {shouldPay}",
+    "action": "Your plan's {tierLabel} cost is {tierCost}. Ask the pharmacist why the claim didn't go through at that price."
+  },
+  "plan_cost_ok": {
+    "headline": "About {shouldPay} — your price looks right",
+    "action": "Your plan's {tierLabel} cost is {tierCost}, which matches what you were charged."
+  },
+  "preferred_pharmacy": {
+    "headline": "Fill at {preferredPharmacy}: about {shouldPay}",
+    "action": "Your plan prefers {preferredPharmacy}, where your {tierLabel} cost is {tierCost}. Non-preferred pharmacies can charge more for the same drug."
+  },
+  "deductible_stage": {
+    "headline": "{quoted} fits your deductible stage",
+    "action": "You have {deductibleRemaining} of your deductible left, so you pay the full price for now. Ask whether a generic or a 90-day supply costs less."
+  },
+  "deductible_stage_capped": {
+    "headline": "You should pay about {shouldPay}",
+    "action": "Only {deductibleRemaining} of your deductible is left, so after that your {tierLabel} cost of {tierCost} applies. Ask the pharmacist to recheck the claim."
+  },
+  "oop_met": {
+    "headline": "You should pay {shouldPay}",
+    "action": "You've reached your {oopMax} out-of-pocket maximum, so covered drugs should cost nothing. Ask the pharmacist to rerun the claim."
+  },
+  "depends_on_deductible": {
+    "headline": "If your deductible is met, about {ifMet}",
+    "action": "We don't know how much of your deductible you've met. If it's met, your {tierLabel} cost is {tierCost}; if not, you pay the full price. Add it to your plan to know for sure."
+  },
+  "need_plan": {
+    "headline": "Add your plan to see what you should pay",
+    "action": "Your deductible and copays decide this price. Scan your insurance card or enter them — it takes a minute."
+  },
+  "no_insurance_no_price": {
+    "headline": "Ask for the cash price and compare",
+    "action": "We don't have a published price for this drug yet. Ask for the pharmacy's cash price and compare discount cards."
+  }
+}

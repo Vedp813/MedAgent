@@ -35,7 +35,7 @@ export function useChat() {
   return chat;
 }
 
-// Chat state lives here, above the pages, so switching dashboard tabs keeps the conversation — and a reply
+// Chat state lives here, above the pages, so switching tabs keeps the conversation — and a reply
 // that is still streaming keeps streaming. `initial` = the latest saved conversation (latestChat), so a reload or
 // another page picks up where the user left off. `check` = the price check on screen (results page).
 export function ChatProvider({

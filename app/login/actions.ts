@@ -25,7 +25,7 @@ function parse(formData: FormData) {
 
 // Google and email confirmation leave the site and come back to /auth/callback. `next` travels in a short-lived
 // cookie, not in the callback URL: Supabase only redirects to allow-listed URLs and falls back to the Site URL
-// (dropping the check) when an extra ?next=… doesn't match. Same browser only — elsewhere it falls back to /dashboard.
+// (dropping the check) when an extra ?next=… doesn't match. Same browser only — elsewhere it falls back to /ask.
 async function rememberNext(formData: FormData) {
   (await cookies()).set(NEXT_COOKIE, nextOf(formData), { httpOnly: true, sameSite: "lax", path: "/", maxAge: 60 * 60 });
   return `${(await headers()).get("origin")}/auth/callback`;

@@ -29,20 +29,20 @@ export default function UserMenu({ email }: { email: string }) {
         aria-label="Account menu"
         className="flex h-11 w-11 cursor-pointer list-none items-center justify-center rounded-full [&::-webkit-details-marker]:hidden"
       >
-        <span className="flex h-9 w-9 items-center justify-center rounded-full bg-success-bg text-sm font-medium text-success uppercase">
+        <span className="flex h-9 w-9 items-center justify-center rounded-full bg-brand text-sm font-bold text-on-brand uppercase">
           {email[0] ?? "?"}
         </span>
       </summary>
-      <div className="absolute right-0 z-1200 mt-2 w-64 rounded-xl border-[0.5px] border-gray-300 bg-white p-2 shadow-sm">
-        <p className="truncate px-3 py-2 text-xs text-gray-500">{email}</p>
-        <Link href="/dashboard/plan" onClick={shut} className="flex h-11 items-center rounded-lg px-3 text-sm hover:bg-gray-50">
+      <div className="absolute right-0 z-1200 mt-2 w-64 origin-top-right rounded-[20px] bg-surface p-2 shadow-float [@starting-style]:scale-95 [@starting-style]:opacity-0 transition-[opacity,transform] duration-200 ease-[var(--ease-out)]">
+        <p className="truncate px-3 py-2 text-[13px] text-muted">{email}</p>
+        <Link href="/plan" onClick={shut} className="flex h-11 items-center rounded-full px-3 text-[15px] text-ink hover:bg-surface-2">
           Your plan
         </Link>
-        <Link href="/dashboard/account" onClick={shut} className="flex h-11 items-center rounded-lg px-3 text-sm hover:bg-gray-50">
+        <Link href="/account" onClick={shut} className="flex h-11 items-center rounded-full px-3 text-[15px] text-ink hover:bg-surface-2">
           Your data
         </Link>
-        <form action={signout} className="mt-1 border-t-[0.5px] border-gray-200 pt-1">
-          <SubmitButton pendingText="Signing out…" className="h-11 w-full justify-start! rounded-lg px-3 text-sm text-danger hover:bg-gray-50">
+        <form action={signout} className="mt-1 pt-1">
+          <SubmitButton pendingText="Signing out…" className="h-11 w-full justify-start! rounded-full px-3 text-[15px] text-coral hover:bg-surface-2">
             Sign out
           </SubmitButton>
         </form>

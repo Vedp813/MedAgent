@@ -1,20 +1,333 @@
 @import "tailwindcss";
 
-/* Design language from CLAUDE.md. Light only: no dark mode, no gradients. */
+/* Design tokens (2026-10-27, taste-skill palette "Orange and black"): prescription-bottle orange as the brand on a
+   cool paper (light) or blue-black (dark) page, with blue-black ink. Orange carries the motif, the action and the
+   big fields; text on orange is always the blue-black (white fails). Each token is light-dark(<light>, <dark>); the
+   OS decides unless the navbar toggle sets html[data-theme] (cookie). Contrast checked: every pair ≥ 4.5:1. */
+:root {
+  color-scheme: light dark;
+  --bg: light-dark(#f4f5f7, #070d12);
+  --surface: light-dark(#ffffff, #0f171e);
+  --surface-2: light-dark(#eceef1, #17212a);
+  --border: light-dark(rgba(5, 15, 22, 0.1), rgba(255, 255, 255, 0.08));
+  --border-strong: light-dark(rgba(5, 15, 22, 0.2), rgba(255, 255, 255, 0.16));
+  --text: light-dark(#050f16, #f2f4f6);
+  --text-muted: light-dark(#475162, #a2acb8);
+  --text-faint: light-dark(#5a6372, #8b95a1);
+  --brand: #ff7a1f; /* fills: buttons, the hero stage, the CTA band, the logo */
+  --brand-ink: light-dark(#b34700, #ff9a52); /* orange as text: darker on light pages */
+  --brand-soft: light-dark(rgba(255, 122, 31, 0.14), rgba(255, 122, 31, 0.16));
+  --on-brand: #050f16; /* text on orange */
+  --coral: light-dark(#c41e3a, #ff6b81); /* overcharge / danger: crimson, kept apart from the orange */
+  --coral-soft: light-dark(rgba(196, 30, 58, 0.1), rgba(255, 107, 129, 0.14));
+  --on-coral: light-dark(#ffffff, #050f16); /* text on a crimson fill: 5.8:1 / 7.9:1 */
+  --amber: light-dark(#8a5a00, #f5c451);
+  --amber-soft: light-dark(rgba(245, 196, 81, 0.22), rgba(245, 196, 81, 0.12));
+  /* No shadows on things at rest (taste-skill house rule): surfaces separate by a tone step plus a hairline here.
+     Real shadows only on what floats (menus, the chat drawer) — --float. */
+  --glow: 0 0 0 1px var(--border);
+  --float: 0 12px 32px light-dark(rgba(16, 24, 40, 0.14), rgba(0, 0, 0, 0.5));
+
+  /* Motion tokens (taste-skill references/motion.md + Emil Kowalski's curves). Transform/opacity/clip-path only. */
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  --ease-expo: cubic-bezier(0.16, 1, 0.3, 1);
+  --ease-in-out: cubic-bezier(0.76, 0, 0.24, 1);
+  --ease-soft: cubic-bezier(0.33, 1, 0.68, 1);
+  --t-press: 140ms;
+  --t-hover: 180ms;
+  --t-ui: 240ms;
+  --t-reveal: 800ms;
+  --t-open: 1100ms;
+  --stagger-item: 70ms;
+}
+:root[data-theme="light"] {
+  color-scheme: light;
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
+}
+
 @theme inline {
-  --font-sans: var(--font-inter);
-  --color-page: #f9fafb;
-  --color-teal: #1d9e75;
-  --color-success-bg: #d1fae5;
-  --color-success: #065f46;
-  --color-warning-bg: #fffbeb;
-  --color-warning-border: #fde68a;
-  --color-warning: #92400e;
-  --color-danger-bg: #fee2e2;
-  --color-danger: #991b1b;
+  --font-sans: var(--font-franklin);
+  --font-display: var(--font-franklin);
+  --font-serif: var(--font-serif);
+
+  --color-page: var(--bg);
+  --color-surface: var(--surface);
+  --color-surface-2: var(--surface-2);
+  --color-line: var(--border);
+  --color-line-strong: var(--border-strong);
+  --color-ink: var(--text);
+  --color-muted: var(--text-muted);
+  --color-faint: var(--text-faint);
+  --color-brand: var(--brand);
+  --color-brand-ink: var(--brand-ink);
+  --color-brand-soft: var(--brand-soft);
+  --color-on-brand: var(--on-brand);
+  --color-coral: var(--coral);
+  --color-coral-soft: var(--coral-soft);
+  --color-on-coral: var(--on-coral);
+  --color-amber: var(--amber);
+  --color-amber-soft: var(--amber-soft);
+
+  /* ponytail: the pages not redesigned yet (chat, plan, account, login) still use Tailwind's white/gray and the old
+     success/warning/danger names. Pointing them at the tokens keeps those pages readable in both themes until they
+     move to the components in components/ui. Delete this block once nothing uses these names. */
+  --color-white: var(--surface);
+  --color-gray-50: var(--surface-2);
+  --color-gray-100: var(--surface-2);
+  --color-gray-200: var(--border);
+  --color-gray-300: var(--border-strong);
+  --color-gray-500: var(--text-faint);
+  --color-gray-600: var(--text-muted);
+  --color-gray-700: var(--text-muted);
+  --color-gray-900: var(--text);
+  --color-success-bg: var(--brand-soft);
+  --color-success: var(--brand-ink);
+  --color-warning-bg: var(--amber-soft);
+  --color-warning-border: var(--amber-soft);
+  --color-warning: var(--amber);
+  --color-danger-bg: var(--coral-soft);
+  --color-danger: var(--coral);
+
+  --shadow-glow: var(--glow);
+  --shadow-float: var(--float);
+  --radius-card: 16px;
+  --radius-control: 12px;
 }
 
 body {
-  background: var(--color-page);
-  color: #111827;
+  background: var(--bg);
+  color: var(--text);
+}
+
+/* Prices line up in lists. */
+.num {
+  font-variant-numeric: tabular-nums;
+}
+
+:focus-visible {
+  outline: 2px solid var(--brand);
+  outline-offset: 2px;
+}
+
+/* Cards fade and rise on load; stagger with style={{ "--i": n }} (40ms each). */
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+.rise {
+  animation: rise var(--t-ui) var(--ease-out) both;
+  animation-delay: calc(var(--i, 0) * 40ms);
+}
+
+/* Press feedback on everything pressable (Emil: scale 0.97 on :active, 140ms, strong ease-out). */
+button:not(:disabled),
+.press {
+  transition-property: transform, background-color, border-color, color, opacity;
+  transition-duration: var(--t-press), var(--t-hover), var(--t-hover), var(--t-hover), var(--t-hover);
+  transition-timing-function: var(--ease-out), ease, ease, ease, ease;
+}
+button:not(:disabled):active,
+.press:active {
+  transform: scale(0.97);
+}
+
+/* Reveal on scroll, once (components/ui/Reveal.tsx). Only a section Reveal set to data-rv="wait" is hidden, so
+   content it never reached stays visible. Children with data-reveal-item stagger 70ms (--i). */
+@media (prefers-reduced-motion: no-preference) {
+  [data-rv="wait"],
+  [data-rv="wait"] [data-reveal-item] {
+    opacity: 0;
+    transform: translateY(24px);
+  }
+  [data-rv="in"],
+  [data-rv="in"] [data-reveal-item] {
+    transition:
+      opacity 700ms var(--ease-out),
+      transform 900ms var(--ease-expo);
+    transition-delay: calc(var(--i, 0) * var(--stagger-item));
+  }
+}
+
+/* The one loud moment (taste-skill "Shutter image"): the hero stage opens upward from its bottom edge on load
+   while the fragment inside settles from 1.06 scale. Plays once per page load. */
+@media (prefers-reduced-motion: no-preference) {
+  .shutter {
+    animation: shutter var(--t-open) var(--ease-in-out) 120ms both;
+  }
+  .shutter > * {
+    animation: settle 1500ms var(--ease-soft) 120ms both;
+  }
+}
+@keyframes shutter {
+  from {
+    clip-path: inset(100% 0 0 0);
+  }
+  to {
+    clip-path: inset(0 0 0 0);
+  }
+}
+@keyframes settle {
+  from {
+    transform: scale(1.06);
+  }
+}
+
+/* Accordion that opens to its real height without measuring (grid rows 0fr → 1fr). */
+.acc-panel {
+  display: grid;
+  grid-template-rows: 0fr;
+  transition: grid-template-rows 320ms var(--ease-out);
+}
+.acc-panel > div {
+  overflow: hidden;
+}
+details[open] > .acc-panel,
+.is-open > .acc-panel {
+  grid-template-rows: 1fr;
+}
+
+/* Range slider in the motif: a capsule thumb on a capsule track, filled flat up to the value (--p set inline). */
+.capsule-range {
+  appearance: none;
+  height: 12px;
+  border-radius: 999px;
+  background: linear-gradient(to right, var(--brand) var(--p, 50%), var(--surface-2) var(--p, 50%)); /* taste-skill-ignore: hard-stop progress fill, flat */
+  cursor: pointer;
+}
+.capsule-range::-webkit-slider-thumb {
+  appearance: none;
+  width: 44px;
+  height: 28px;
+  border-radius: 999px;
+  background: var(--surface);
+  border: 3px solid var(--brand);
+  transition: transform var(--t-press) var(--ease-out);
+}
+.capsule-range::-moz-range-thumb {
+  width: 38px;
+  height: 22px;
+  border-radius: 999px;
+  background: var(--surface);
+  border: 3px solid var(--brand);
+}
+.capsule-range:active::-webkit-slider-thumb {
+  transform: scale(0.94);
+}
+
+/* Pictures with a light and a dark version (real app screenshots on the home page): follow the theme toggle. */
+.only-dark {
+  display: none;
+}
+:root[data-theme="dark"] .only-dark {
+  display: block;
+}
+:root[data-theme="dark"] .only-light {
+  display: none;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .only-dark {
+    display: block;
+  }
+  :root:not([data-theme="light"]) .only-light {
+    display: none;
+  }
+}
+
+/* Reading text (home prose, legal): the serif, in full ink. */
+.prose-serif {
+  font-family: var(--font-serif);
+}
+
+@keyframes breathe {
+  to {
+    opacity: 0.55;
+  }
+}
+/* Loading placeholder: a flat surface that breathes (no gradient sweep). */
+.skeleton {
+  background: var(--surface-2);
+  animation: breathe 1.2s ease-in-out infinite alternate;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .rise,
+  .skeleton {
+    animation: none;
+  }
+}
+
+/* Map: OSM tiles are busy and colorful; gray them out (inverted in dark) so the brand-colored pins carry the map. */
+.leaflet-tile-pane {
+  filter: grayscale(1) brightness(1.03) contrast(0.88);
+}
+:root[data-theme="dark"] .leaflet-tile-pane {
+  filter: invert(1) grayscale(1) brightness(0.78) contrast(0.92);
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .leaflet-tile-pane {
+    filter: invert(1) grayscale(1) brightness(0.78) contrast(0.92);
+  }
+}
+
+/* Map controls in the app's colors. */
+.leaflet-bar a,
+.leaflet-bar a:hover {
+  background: var(--surface);
+  color: var(--text);
+  border-color: var(--border);
+}
+.leaflet-bar {
+  border: 1px solid var(--border-strong) !important; /* taste-skill-ignore: map control over the map */
+  border-radius: 10px !important;
+  overflow: hidden;
+}
+.leaflet-container .leaflet-control-attribution {
+  background: color-mix(in srgb, var(--surface) 85%, transparent);
+  color: var(--text-muted);
+}
+.leaflet-control-attribution a {
+  color: var(--brand-ink);
+}
+.leaflet-container {
+  background: var(--surface-2);
+  font-family: var(--font-inter);
+}
+
+/* Map pins: a label ("0.6 mi"), not a dot. Teal = nearest, outlined = selected. */
+.pin {
+  position: absolute;
+  transform: translate(-50%, -100%);
+  white-space: nowrap;
+  border-radius: 999px;
+  padding: 3px 9px;
+  font: 600 12px/18px var(--font-inter);
+  font-variant-numeric: tabular-nums;
+  background: var(--surface);
+  color: var(--text);
+  box-shadow: var(--glow); /* taste-skill-ignore: map pin floats over the map */
+  cursor: pointer;
+}
+.pin-best {
+  background: var(--brand);
+  color: var(--on-brand);
+}
+.pin-selected {
+  outline: 2px solid var(--brand);
+  outline-offset: 2px;
+}
+.pin-dot {
+  width: 14px;
+  height: 14px;
+  padding: 0;
+  transform: translate(-50%, -50%);
+  background: var(--brand);
+  border: 2px solid var(--surface);
+}
+.pin-you {
+  background: var(--text);
+  color: var(--bg);
 }

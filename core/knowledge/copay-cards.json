@@ -1,0 +1,53 @@
+[
+  {
+    "id": "copay_card:eliquis",
+    "kind": "copay_card",
+    "title": "Eliquis Co-pay Card",
+    "body": "Bristol Myers Squibb / Pfizer co-pay card for Eliquis (apixaban). Commercially insured patients may pay as little as $10 per 30-day supply. Not for Medicare, Medicaid or other government prescription coverage. Accepted at participating pharmacies.",
+    "tags": ["copay card", "Eliquis", "apixaban"],
+    "brands": ["eliquis"],
+    "program": "Eliquis Co-pay Card",
+    "eligibility": "commercial",
+    "payAsLittleAs": 10,
+    "supply": "per 30-day supply",
+    "maxBenefit": null,
+    "maxBenefitNote": "BMS pages list different annual maximums ($2,000, $3,500 and $6,400) — check the current terms.",
+    "url": "https://www.eliquis.bmscustomerconnect.com/commercially-insured-patients",
+    "verified": true,
+    "verifiedOn": "2026-10-22"
+  },
+  {
+    "id": "copay_card:xarelto",
+    "kind": "copay_card",
+    "title": "XARELTO withMe Savings Card",
+    "body": "Janssen savings card for Xarelto (rivaroxaban). Eligible commercially insured patients may pay as little as $10 for up to a 90-day supply. There is a limit per fill and a yearly maximum. Not for patients without prescription coverage or with government coverage.",
+    "tags": ["copay card", "Xarelto", "rivaroxaban"],
+    "brands": ["xarelto"],
+    "program": "XARELTO withMe Savings Card",
+    "eligibility": "commercial",
+    "payAsLittleAs": 10,
+    "supply": "for up to a 90-day supply",
+    "maxBenefit": null,
+    "maxBenefitNote": "There is a per-fill limit and a yearly maximum; the amounts aren't stated on the page.",
+    "url": "https://www.xarelto-us.com/xarelto-cost",
+    "verified": true,
+    "verifiedOn": "2026-10-22"
+  },
+  {
+    "id": "copay_card:jardiance",
+    "kind": "copay_card",
+    "title": "Jardiance savings card",
+    "body": "Boehringer Ingelheim offers a savings card for Jardiance (empagliflozin). Terms not verified by MedAgent yet.",
+    "tags": ["copay card", "Jardiance", "empagliflozin"],
+    "brands": ["jardiance"],
+    "program": "Jardiance savings card",
+    "eligibility": "commercial",
+    "payAsLittleAs": null,
+    "supply": null,
+    "maxBenefit": null,
+    "maxBenefitNote": null,
+    "url": "https://www.jardiance.com/savings-and-support",
+    "verified": false,
+    "verifiedOn": null
+  }
+]

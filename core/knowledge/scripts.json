@@ -1,0 +1,22 @@
+[
+  { "id": "script:rejection-code", "kind": "script", "title": "Ask why the claim didn't go through", "tags": ["rejected claim", "pharmacist"], "applies_when": { "reasons": ["PRIOR_AUTH", "STEP_THERAPY", "WRONG_NETWORK"] },
+    "body": "Did my insurance pay anything on this? If the claim was rejected, what is the rejection code and message?" },
+  { "id": "script:doctor-prior-auth", "kind": "script", "title": "Ask your doctor for prior authorization", "tags": ["doctor", "prior authorization"], "applies_when": { "reasons": ["PRIOR_AUTH"] },
+    "body": "My plan needs prior authorization for this prescription. Can you submit the request, and tell me when it's approved?" },
+  { "id": "script:doctor-generic", "kind": "script", "title": "Ask your doctor for the generic", "tags": ["doctor", "generic", "DAW"], "applies_when": { "reasons": ["DAW_CODE"] },
+    "body": "Is the brand medically necessary for me? If not, can you send a new prescription that allows the generic?" },
+  { "id": "script:doctor-step-exception", "kind": "script", "title": "Ask your doctor about a step-therapy exception", "tags": ["doctor", "step therapy", "exception"], "applies_when": { "reasons": ["STEP_THERAPY"] },
+    "body": "My plan wants me to try another drug first. Have I already tried it, or is there a reason it won't work for me? If so, can you request an exception?" },
+  { "id": "script:copay-card-counter", "kind": "script", "title": "Use a copay card at the counter", "tags": ["copay card", "pharmacist"], "applies_when": { "reasons": ["NO_COUPON"], "planTypes": ["commercial"] },
+    "body": "Please run my insurance first, then this manufacturer copay card as secondary. What is my price after both?" },
+  { "id": "script:cash-price", "kind": "script", "title": "Ask for the cash price", "tags": ["cash price", "discount card"], "applies_when": { "reasons": ["NO_COUPON"] },
+    "body": "What's your cash price for this without insurance? Do you accept discount cards? Note that cash purchases usually don't count toward my deductible." },
+  { "id": "script:90-day", "kind": "script", "title": "Ask about a 90-day supply", "tags": ["90-day", "mail order", "deductible"], "applies_when": { "reasons": ["DEDUCTIBLE_NOT_MET"] },
+    "body": "Is a 90-day supply or mail order cheaper per month on my plan? Is there a lower-tier drug that would work?" },
+  { "id": "script:preferred-pharmacy", "kind": "script", "title": "Ask about preferred pharmacies", "tags": ["preferred pharmacy", "network"], "applies_when": { "reasons": ["WRONG_NETWORK"] },
+    "body": "Which pharmacies near me are preferred for my plan, and what would this cost there?" },
+  { "id": "script:plan-accumulator", "kind": "script", "title": "Ask your plan about copay cards", "tags": ["accumulator", "plan"], "applies_when": { "reasons": ["ACCUMULATOR_ADJUSTER"] },
+    "body": "Does my plan have a copay accumulator or maximizer program? Will my manufacturer copay card count toward my deductible and out-of-pocket max?" },
+  { "id": "script:specialty-pharmacy", "kind": "script", "title": "Ask about the specialty pharmacy", "tags": ["specialty pharmacy"], "applies_when": { "reasons": ["SPECIALTY_RX"] },
+    "body": "Does my plan require a specialty pharmacy for this drug? Is there a patient assistance program from the manufacturer?" }
+]

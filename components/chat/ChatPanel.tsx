@@ -19,7 +19,7 @@ const fieldValue = (key: keyof EOBFields, v: string | number) =>
 function Attachment({ a }: { a: NonNullable<Message["attachment"]> }) {
   const found = a.fields ? (Object.entries(a.fields) as [keyof EOBFields, string | number | null][]).filter(([, v]) => v !== null) : [];
   return (
-    <div className="ml-8 space-y-2 rounded-xl border-[0.5px] border-gray-300 bg-white p-3 text-sm">
+    <div className="rise ml-8 space-y-2 rounded-[20px] bg-surface-2 p-4 text-sm">
       <p className="flex items-center gap-2 font-medium">
         <svg
           viewBox="0 0 24 24"
@@ -28,7 +28,7 @@ function Attachment({ a }: { a: NonNullable<Message["attachment"]> }) {
           stroke="currentColor"
           strokeWidth="1.75"
           strokeLinecap="round"
-          className="h-4 w-4 shrink-0 text-teal"
+          className="h-4 w-4 shrink-0 text-brand-ink"
         >
           <path d={PAPERCLIP} />
         </svg>
@@ -39,14 +39,14 @@ function Attachment({ a }: { a: NonNullable<Message["attachment"]> }) {
           <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-0.5 text-xs">
             {found.map(([k, v]) => (
               <div key={k} className="contents">
-                <dt className="text-gray-500">{LABELS[k].replace(" ($)", "")}</dt>
+                <dt className="text-muted">{LABELS[k].replace(" ($)", "")}</dt>
                 <dd>{fieldValue(k, v!)}</dd>
               </div>
             ))}
           </dl>
-          <p className="text-xs text-gray-500">
+          <p className="text-[13px] text-muted">
             Read {found.length} of 7 plan details. The PDF was deleted after reading.{" "}
-            <Link href="/dashboard/plan" className="text-teal underline">
+            <Link href="/plan" className="text-brand-ink underline">
               Review or fill in
             </Link>
           </p>
@@ -86,13 +86,17 @@ export default function ChatPanel({ suggestions, fill = false }: { suggestions: 
   }
 
   return (
-    <div className={`flex flex-col gap-3 rounded-xl border-[0.5px] border-gray-300 bg-white p-4 ${fill ? "h-full" : ""}`}>
+    <div className={`flex flex-col gap-4 rounded-[24px] bg-surface p-4 sm:p-6 ${fill ? "h-full" : ""}`}>
       <div className="flex shrink-0 items-start justify-between gap-3">
         <div>
-          <h2 className="font-medium">Ask MedAgent</h2>
-          <p className="text-xs text-gray-500">
-            Drug prices, pharmacies near you (with a map), your plan, insurance terms. Attach your EOB with the paperclip. General
-            information, not advice.
+          <h2 className="font-display text-2xl leading-7 font-extrabold tracking-[-0.025em] text-ink">Ask MedAgent</h2>
+          <p className="mt-1 text-[13px] leading-5 text-muted">
+            {/* Phones: one line, so the conversation keeps the room. */}
+            <span className="sm:hidden">AI suggestions, can be wrong. Not advice.</span>
+            <span className="hidden sm:inline">
+              Drug prices, pharmacies near you (with a map), your plan, insurance terms. Attach your EOB with the paperclip.
+              Answers are AI suggestions and can be wrong: general information, not advice.
+            </span>
           </p>
         </div>
         {messages.length > 0 && (
@@ -100,7 +104,7 @@ export default function ChatPanel({ suggestions, fill = false }: { suggestions: 
             type="button"
             onClick={reset}
             disabled={busy}
-            className="h-9 shrink-0 rounded-lg border-[0.5px] border-gray-300 px-3 text-sm text-gray-700 hover:border-teal disabled:opacity-60"
+            className="h-11 shrink-0 rounded-full bg-surface-2 px-4 text-sm font-semibold text-ink hover:bg-brand-soft disabled:opacity-60"
           >
             New chat
           </button>
@@ -108,22 +112,22 @@ export default function ChatPanel({ suggestions, fill = false }: { suggestions: 
       </div>
 
       {/* fill: the chat is the page (Ask tab) — this list takes the leftover height and is the only thing that scrolls. */}
-      <div ref={list} className={`space-y-3 overflow-y-auto ${fill ? "min-h-0 flex-1" : "max-h-[70vh]"}`} aria-live="polite">
+      <div ref={list} className={`grid content-start gap-4 overflow-y-auto ${fill ? "min-h-0 flex-1" : "max-h-[70vh]"}`} aria-live="polite">
         {messages.map((m, i) =>
           m.attachment ? (
             <Attachment key={i} a={m.attachment} />
           ) : m.role === "user" ? (
-            <p key={i} className="ml-8 rounded-xl bg-gray-100 px-3 py-2 text-sm wrap-break-word whitespace-pre-line">
+            <p key={i} className="rise ml-10 w-fit max-w-[85%] justify-self-end rounded-[20px] rounded-br-md bg-brand-soft px-4 py-2.5 text-[15px] leading-6 wrap-break-word whitespace-pre-line text-ink sm:ml-auto">
               {m.text}
             </p>
           ) : (
-            <div key={i} className="space-y-2">
+            <div key={i} className="rise space-y-3">
               {m.cards?.map((c, j) =>
                 c.kind === "prices" ? <PriceList key={j} result={c.lookup} /> : <PharmacyFinder key={j} initial={c.result} compact />,
               )}
-              {m.text && <p className="mr-4 text-sm wrap-break-word whitespace-pre-line">{m.text}</p>}
+              {m.text && <p className="prose-serif mr-4 text-[17px] leading-7 wrap-break-word whitespace-pre-line text-ink">{m.text}</p>}
               {m.sources && m.sources.length > 0 && (
-                <ul className="space-y-0.5 text-xs text-gray-500">
+                <ul className="space-y-0.5 text-[13px] text-muted">
                   {m.sources.map((s) => (
                     <li key={s.n}>
                       [{s.n}]{" "}
@@ -138,8 +142,8 @@ export default function ChatPanel({ suggestions, fill = false }: { suggestions: 
           ),
         )}
         {status && (
-          <p role="status" className="flex items-center gap-2 text-sm text-gray-500">
-            <Spinner className="text-teal" />
+          <p role="status" className="flex items-center gap-2 text-sm text-muted">
+            <Spinner className="text-brand-ink" />
             {status}…
           </p>
         )}
@@ -150,7 +154,7 @@ export default function ChatPanel({ suggestions, fill = false }: { suggestions: 
                 key={s}
                 type="button"
                 onClick={() => submit(s)}
-                className="min-h-11 rounded-full border-[0.5px] border-gray-300 px-3 text-left text-sm text-gray-700 hover:border-teal"
+                className="min-h-11 rounded-full bg-surface-2 px-4 text-left text-[15px] text-ink hover:bg-brand-soft"
               >
                 {s}
               </button>
@@ -190,7 +194,7 @@ export default function ChatPanel({ suggestions, fill = false }: { suggestions: 
               ? file.current?.click()
               : setNote("Reading your EOB is part of MedAgent Plus — see Your plan in the account menu.")
           }
-          className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg border-[0.5px] border-gray-300 text-gray-600 hover:border-teal hover:text-teal disabled:opacity-60"
+          className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-surface-2 text-muted hover:text-brand-ink disabled:opacity-60"
         >
           <svg
             viewBox="0 0 24 24"
@@ -219,9 +223,9 @@ export default function ChatPanel({ suggestions, fill = false }: { suggestions: 
           maxLength={1000}
           placeholder="Ask a question…"
           enterKeyHint="send"
-          className="max-h-40 min-h-11 min-w-0 flex-1 resize-none rounded-lg border-[0.5px] border-gray-300 px-3 py-2.5 text-base leading-6 outline-none focus:border-teal"
+          className="max-h-40 min-h-12 min-w-0 flex-1 resize-none rounded-[24px] border border-transparent bg-surface-2 px-5 py-3 text-base leading-6 text-ink outline-none placeholder:text-faint focus:border-brand"
         />
-        <button disabled={busy} className="flex h-11 items-center gap-2 rounded-lg bg-teal px-4 font-medium text-white disabled:opacity-60">
+        <button disabled={busy} className="flex h-12 items-center gap-2 rounded-full bg-brand px-5 font-semibold text-on-brand disabled:opacity-60">
           {busy && <Spinner />}
           Send
         </button>

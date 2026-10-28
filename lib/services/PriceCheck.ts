@@ -1,19 +1,29 @@
 import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { diagnose, type DrugInfo, type PharmacyPrice } from "@/core/diagnose";
+import { copayCardFor } from "@/core/knowledge";
+import { emptyPlan, type Plan } from "@/core/plan";
 import { strengthOf } from "@/lib/drugs";
-import { diagnose, type DiagnosisInput } from "@/lib/services/DiagnosisEngine";
 import type { DrugLookup, DrugProduct } from "@/lib/services/DrugPricingService";
 
-// Glue between the data sources and DiagnosisEngine, shared by the /results page and the chat tools.
-// No rules live here — the diagnosis itself is DiagnosisEngine's job.
+// Glue between the data sources and core/diagnose, shared by the /results page and the chat tools.
+// No rules live here — the diagnosis itself is core/diagnose.ts.
 
-export type Plan = DiagnosisInput["eob"] & { id: string; planYear: number | null };
+export type EobPlan = {
+  id: string;
+  planName: string | null;
+  planYear: number | null;
+  deductibleTotal: number | null;
+  deductibleMet: number | null;
+  oopMax: number | null;
+  oopMet: number | null;
+};
 
-// The user's latest saved plan details. `supabase` must be the user's session client, so RLS limits it to their rows.
-export async function latestPlan(supabase: SupabaseClient): Promise<Plan | null> {
+// The latest EOB numbers from the Phase 2-era upload flow (eob_documents). RLS: own rows only.
+export async function latestPlan(supabase: SupabaseClient): Promise<EobPlan | null> {
   const { data } = await supabase
     .from("eob_documents")
-    .select("id, plan_name, plan_year, deductible_total, deductible_met, oop_max, oop_met, formulary_tier")
+    .select("id, plan_name, plan_year, deductible_total, deductible_met, oop_max, oop_met")
     .order("created_at", { ascending: false })
     .limit(1)
     .maybeSingle();
@@ -27,39 +37,40 @@ export async function latestPlan(supabase: SupabaseClient): Promise<Plan | null>
     deductibleMet: data.deductible_met,
     oopMax: data.oop_max,
     oopMet: data.oop_met,
-    formularyTier: data.formulary_tier,
   };
 }
 
-export function diagnoseProduct(
+export function drugInfoFor(lookup: DrugLookup, product: DrugProduct): DrugInfo {
+  const brand = product.isBrand ? (lookup.brandNames.find((b) => product.description.toUpperCase().startsWith(b.toUpperCase())) ?? lookup.brandNames[0] ?? null) : null;
+  return {
+    name: product.description,
+    brand,
+    isBrand: product.isBrand,
+    genericExists: lookup.products.some((p) => !p.isBrand && strengthOf(p.description) === strengthOf(product.description)),
+    isSpecialty: product.isSpecialty,
+    fairPrice: product.estimatedCashPrice, // NADAC + typical fee: a fair-price reference, never "what you pay"
+    copayCard: product.isBrand ? copayCardFor([...(brand ? [brand] : []), product.description]) : null,
+  };
+}
+
+// The copay the user typed on the home form ("copay on your card") fills in the plan's cost for this drug when the
+// saved plan doesn't have one. It never overrides what the plan says.
+export function withFormCopay(plan: Plan | null, drug: DrugInfo, copay: number | undefined): Plan | null {
+  if (copay === undefined) return plan;
+  const p = plan ?? emptyPlan("manual");
+  const tier = drug.isSpecialty ? "specialty" : drug.isBrand ? "preferredBrand" : "generic";
+  if (p.tiers[tier]) return p;
+  return { ...p, tiers: { ...p.tiers, [tier]: { kind: "copay", amount: copay } } };
+}
+
+export function checkPrice(
   lookup: DrugLookup,
   product: DrugProduct,
   plan: Plan | null,
-  check: { quoted: number; copay?: number | null },
+  check: { quoted: number; copay?: number; pharmacy?: string | null },
+  prices: PharmacyPrice[] = [],
 ) {
-  const generic = product.isBrand
-    ? lookup.products.find((p) => !p.isBrand && strengthOf(p.description) === strengthOf(product.description))
-    : undefined;
-
-  return diagnose({
-    eob: {
-      deductibleTotal: plan?.deductibleTotal ?? null,
-      deductibleMet: plan?.deductibleMet ?? null,
-      oopMax: plan?.oopMax ?? null,
-      oopMet: plan?.oopMet ?? null,
-      formularyTier: plan?.formularyTier ?? null,
-      planName: plan?.planName ?? null,
-    },
-    drug: {
-      name: product.description,
-      rxcui: lookup.rxcui,
-      cashPrice: product.estimatedCashPrice,
-      isBrand: product.isBrand,
-      genericCashPrice: generic?.estimatedCashPrice ?? null,
-      isSpecialty: product.isSpecialty,
-    },
-    pharmacy: { name: "this pharmacy", inNetwork: null }, // network status isn't known yet (see CLAUDE.md)
-    copay: check.copay ?? null,
-    quotedPrice: check.quoted,
-  });
+  const drug = drugInfoFor(lookup, product);
+  const effective = withFormCopay(plan, drug, check.copay);
+  return { drug, plan: effective, d: diagnose(effective, drug, { amount: check.quoted, pharmacy: check.pharmacy ?? null }, prices) };
 }

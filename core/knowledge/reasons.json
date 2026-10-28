@@ -1,0 +1,123 @@
+[
+  {
+    "id": "DEDUCTIBLE_NOT_MET",
+    "kind": "reason",
+    "title": "Deductible not met yet",
+    "body": "Until you've paid your yearly deductible, your plan makes you pay the full negotiated price for most prescriptions. Why am I paying full price when I have insurance? Because the deductible isn't met yet.",
+    "tags": ["deductible", "full price", "insurance"],
+    "templates": {
+      "likely": "Your {deductibleTotal} deductible has {deductibleRemaining} left, so you pay the full negotiated price until it's met.",
+      "possible_unknown": "We don't know how much of your deductible you've met. Until it's met, you pay the full negotiated price — add it to your plan to check.",
+      "ruled_out_met": "Your {deductibleTotal} deductible is met, so it isn't raising this price.",
+      "ruled_out_zero": "Your plan has no deductible.",
+      "ruled_out_no_insurance": "You don't have insurance, so there's no deductible."
+    },
+    "script": "Am I paying full price because my deductible isn't met yet? Is there a generic or a 90-day supply that costs less?"
+  },
+  {
+    "id": "WRONG_NETWORK",
+    "kind": "reason",
+    "title": "Non-preferred or out-of-network pharmacy",
+    "body": "Plans charge more at non-preferred pharmacies and may pay nothing at out-of-network ones. Is this pharmacy in my plan's network? The same drug can cost more just because of where you fill it.",
+    "tags": ["pharmacy", "network", "preferred pharmacy"],
+    "applies_when": { "planTypes": ["commercial", "medicare_d", "medicaid"] },
+    "templates": {
+      "likely": "Your plan prefers {preferredPharmacy}, but you filled at {pharmacy}, which can cost more or not be covered.",
+      "possible_unknown_pharmacy": "Your plan prefers {preferredPharmacy}. If you didn't fill there, you may pay more.",
+      "possible_unknown": "We don't know your plan's preferred pharmacies. Non-preferred pharmacies can charge more for the same drug.",
+      "ruled_out_match": "You filled at {pharmacy}, your plan's preferred pharmacy.",
+      "ruled_out_no_insurance": "Without insurance there's no pharmacy network."
+    },
+    "script": "Is this pharmacy in network and preferred for my plan? If not, which pharmacies near here are?"
+  },
+  {
+    "id": "DAW_CODE",
+    "kind": "reason",
+    "title": "Brand instead of generic",
+    "body": "A dispense as written (DAW) note on the prescription makes the pharmacy give you the brand even when a cheaper generic exists. Why did I get the brand-name drug?",
+    "tags": ["brand", "generic", "DAW", "dispense as written"],
+    "applies_when": { "brand": true },
+    "templates": {
+      "likely": "You got the brand {drug}, but a generic exists. A \"dispense as written\" note may be blocking it.",
+      "ruled_out_generic": "{drug} is already a generic.",
+      "ruled_out_no_generic": "There's no generic for {drug} at this strength yet."
+    },
+    "script": "Does my prescription say \"dispense as written\"? Can I get the generic version instead?"
+  },
+  {
+    "id": "PRIOR_AUTH",
+    "kind": "reason",
+    "title": "Needs prior authorization",
+    "body": "Some drugs need your doctor to get the plan's approval first. Without it the claim is rejected and the pharmacy charges full price. Was my claim rejected because it needs approval from my doctor?",
+    "tags": ["prior authorization", "rejected claim", "approval"],
+    "applies_when": { "planTypes": ["commercial", "medicare_d", "medicaid"] },
+    "templates": {
+      "possible_charged_full": "Your deductible is met and your {tierLabel} cost is {tierCost}, but you were charged {quoted}. A rejected claim — often for prior authorization — would explain that.",
+      "possible_unknown": "If the plan rejected the claim for prior authorization, you'd be charged the full price. We can't see claim rejections — ask the pharmacist.",
+      "ruled_out_matches": "Your price matches your plan's {tierLabel} cost, so the claim went through.",
+      "ruled_out_matches_deductible": "Your deductible explains this price — you have {deductibleRemaining} left to pay — so a rejected claim isn't needed to explain it.",
+      "ruled_out_no_insurance": "Without insurance there's no prior authorization."
+    },
+    "script": "Was my insurance claim rejected? What's the rejection code? If it needs prior authorization, can you send the request to my doctor?"
+  },
+  {
+    "id": "STEP_THERAPY",
+    "kind": "reason",
+    "title": "Step therapy required",
+    "body": "Step therapy means the plan wants you to try a cheaper drug first before it covers a more expensive brand. Do I have to try a different drug before my plan pays for this one?",
+    "tags": ["step therapy", "try first", "brand"],
+    "applies_when": { "planTypes": ["commercial", "medicare_d", "medicaid"] },
+    "templates": {
+      "possible_charged_full": "Plans often make you try a cheaper drug before covering brand {drug}. A step-therapy rejection would explain the {quoted} charge.",
+      "possible_unknown": "Some plans make you try a cheaper drug before covering a brand like {drug}.",
+      "ruled_out_generic": "Step therapy rarely applies to a generic like {drug}.",
+      "ruled_out_matches": "Your price matches your plan's {tierLabel} cost, so the claim went through.",
+      "ruled_out_matches_deductible": "Your deductible explains this price — you have {deductibleRemaining} left to pay — so a rejected claim isn't needed to explain it.",
+      "ruled_out_no_insurance": "Without insurance there's no step therapy."
+    },
+    "script": "Did my plan reject this for step therapy? Which drug does it want me to try first?"
+  },
+  {
+    "id": "NO_COUPON",
+    "kind": "reason",
+    "title": "Copay card or lower price not used",
+    "body": "Manufacturer copay cards can cut a brand drug's cost for people with commercial insurance, and published cash prices are sometimes lower than the insurance price. Is there a coupon or savings card for this drug?",
+    "tags": ["copay card", "coupon", "savings", "cash price"],
+    "templates": {
+      "likely_card": "{program} lets commercially insured patients pay as little as {cardPrice} {cardSupply} for {brand}.",
+      "possible_card_unverified": "{brand} has a manufacturer savings program ({program}). We haven't verified its terms — check the official site.",
+      "possible_card_unknown_plan": "{program} can lower {brand}'s cost to as little as {cardPrice} {cardSupply}, but only with commercial insurance — add your plan type to check.",
+      "likely_cheaper_price": "{priceLabel} lists this at {cheaperPrice}, less than the {quoted} you were charged.",
+      "ruled_out_government": "Manufacturer copay cards can't be used with {planTypeLabel}.",
+      "ruled_out_no_insurance_card": "{program} needs commercial insurance, so it can't lower the price without insurance.",
+      "ruled_out_none": "We didn't find a copay card or a lower published price for {drug}."
+    },
+    "script": "Can you run my insurance first and then this manufacturer copay card as secondary? What would I pay with it?"
+  },
+  {
+    "id": "SPECIALTY_RX",
+    "kind": "reason",
+    "title": "Specialty drug",
+    "body": "Specialty drugs are very expensive medicines with their own tier, often charged as coinsurance (a percentage) and sometimes only at a specialty pharmacy. Why is my specialty drug so expensive?",
+    "tags": ["specialty", "coinsurance", "specialty pharmacy"],
+    "templates": {
+      "likely": "Pharmacies pay about {fairPrice} for this quantity of {drug} — specialty-drug territory, which often means coinsurance and a specialty pharmacy.",
+      "likely_tier": "{drug} is on your plan's specialty tier ({tierCost}).",
+      "ruled_out": "{drug} isn't priced like a specialty drug."
+    },
+    "script": "Is this a specialty drug on my plan? Do I need to fill it at a specialty pharmacy?"
+  },
+  {
+    "id": "ACCUMULATOR_ADJUSTER",
+    "kind": "reason",
+    "title": "Copay card not counting",
+    "body": "With a copay accumulator or maximizer, money from a manufacturer copay card doesn't count toward your deductible or out-of-pocket max, so the full price comes back later in the year. Does my copay card count toward my deductible?",
+    "tags": ["accumulator", "maximizer", "copay card", "deductible"],
+    "applies_when": { "planTypes": ["commercial"] },
+    "templates": {
+      "possible": "If you use the {program}, your plan may not count it toward your deductible (an accumulator), so full price can come back later in the year.",
+      "ruled_out_no_card": "This only matters when you use a manufacturer copay card, and none applies here."
+    },
+    "script": "Does my plan count my copay assistance card toward my deductible and out-of-pocket max?"
+  }
+]

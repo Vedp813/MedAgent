@@ -11,7 +11,7 @@ import { cached } from "@/lib/supabase/admin";
 const OVERPASS = ["https://overpass-api.de/api/interpreter", "https://maps.mail.ru/osm/tools/overpass/api/interpreter"];
 const OVERPASS_TIMEOUT = 10_000;
 const NOMINATIM = "https://nominatim.openstreetmap.org/search";
-const USER_AGENT = "MedAgent/0.1 (development)"; // TODO before launch: add a public site URL or contact address
+const USER_AGENT = "MedAgent/0.1 (+https://med-agent-21.vercel.app)"; // OSM usage policies ask for a site/contact
 const DAY = 86_400_000;
 
 export type Pharmacy = {

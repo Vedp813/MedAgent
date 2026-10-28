@@ -42,3 +42,9 @@ next-env.d.ts
 
 # third-party sample EOBs (local testing only)
 /samples
+
+# on-device OCR/embedding assets, copied by scripts/vendor-assets.mjs (postinstall)
+/public/vendor
+
+# local test screenshots
+/docs/screenshots

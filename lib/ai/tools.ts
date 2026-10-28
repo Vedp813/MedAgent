@@ -5,7 +5,9 @@ import { z } from "zod";
 import { DrugName } from "@/lib/drugs";
 import { lookupDrug, type DrugLookup } from "@/lib/services/DrugPricingService";
 import { findPharmacies, geocodeZip, type Pharmacy } from "@/lib/services/PharmacyService";
-import { diagnoseProduct, latestPlan } from "@/lib/services/PriceCheck";
+import { planForModel } from "@/core/plan";
+import { getPlan } from "@/lib/plan/store";
+import { checkPrice } from "@/lib/services/PriceCheck";
 import { limitPharmacies, type Tier } from "@/lib/tiers";
 import { retrieveContext } from "./rag";
 
@@ -98,32 +100,30 @@ export const TOOLS = {
       const product = lookup.products.find((p) => p.description.toLowerCase() === product_description.toLowerCase());
       if (!product) return { error: "Unknown product. Ask the user which one is on their label.", options: lookup.products.map((p) => p.description) };
 
-      const plan = ctx.tier === "plus" ? await latestPlan(ctx.supabase) : null; // deductible engine = Plus
+      const saved = ctx.tier === "plus" ? await getPlan() : null; // deductible engine = Plus
       await ctx.supabase.from("audit_log").insert({ action: "DRUG_SEARCH" });
-      const d = diagnoseProduct(lookup, product, plan, { quoted: quoted_price, copay });
+      const { d } = checkPrice(lookup, product, saved, { quoted: quoted_price, copay });
+      // The engine's one verdict + the reasons: the model explains these, it never adds its own.
       return {
-        planOnFile: plan !== null,
-        ...(ctx.tier === "free" && { note: "Free plan: the user's deductible was not used. MedAgent Plus uses their EOB's deductible." }),
+        planOnFile: saved !== null,
+        ...(ctx.tier === "free" && { note: "Free plan: the user's deductible was not used. MedAgent Plus uses their plan's deductible." }),
         copayKnown: copay !== undefined,
-        expectedPrice: d.expectedPrice,
-        actualPrice: d.actualPrice,
-        overcharge: d.overcharge,
-        summary: d.diagnosis,
-        findings: d.findings, // certainty "possible" = worth checking, not proven
-        actionItems: d.actionItems,
+        verdict: { headline: d.verdict.headline, shouldPay: d.verdict.shouldPay, savings: d.verdict.savings, action: d.verdict.action, link: d.verdict.link },
+        reasons: d.reasons.filter((r) => r.status !== "Ruled out").map((r) => ({ title: r.title, status: r.status, explanation: r.text })), // "Possible" = worth checking
+        ruledOut: d.reasons.filter((r) => r.status === "Ruled out").map((r) => r.title),
       };
     },
   }),
 
   get_my_plan: tool({
-    description: "Get the user's saved insurance plan details from their uploaded EOB: plan name, deductible, amount met, out-of-pocket max and amount met.",
+    description: "Get the user's saved insurance plan: plan type and name, deductible and amount met, out-of-pocket max and amount met, copays/coinsurance by tier, preferred pharmacy.",
     schema: z.object({}),
     label: "Reading your plan details",
     async run(_args, ctx) {
       if (ctx.tier !== "plus") return { onFile: false, plusRequired: true, hint: "Saved plan details are part of MedAgent Plus (Your plan, in the account menu)." };
-      const plan = await latestPlan(ctx.supabase);
-      if (!plan) return { onFile: false, hint: "The user can attach their EOB (PDF) right here in the chat with the paperclip button." };
-      return { onFile: true, ...plan, id: undefined }; // the row id means nothing to the model
+      const plan = await getPlan();
+      if (!plan) return { onFile: false, hint: "The user can add their plan on the Your plan page (scan their card or EOB, or type it in)." };
+      return { onFile: true, ...planForModel(plan) }; // no member, group or Rx IDs ever reach the model
     },
   }),
 

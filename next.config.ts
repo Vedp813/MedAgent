@@ -11,6 +11,14 @@ const securityHeaders = [
 
 const nextConfig: NextConfig = {
   poweredByHeader: false,
+  // Ask and Account used to live under /dashboard (old links, bookmarks, installed PWAs keep working).
+  async redirects() {
+    return [
+      { source: "/dashboard", destination: "/ask", permanent: true },
+      { source: "/dashboard/account", destination: "/account", permanent: true },
+      { source: "/dashboard/plan", destination: "/plan", permanent: true },
+    ];
+  },
   async headers() {
     return [{ source: "/:path*", headers: securityHeaders }];
   },

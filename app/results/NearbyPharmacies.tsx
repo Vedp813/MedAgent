@@ -22,13 +22,13 @@ async function load(zip: string, tier: Tier): Promise<PharmacyResult | "no-zip" 
 export default async function NearbyPharmacies({ zip }: { zip?: string }) {
   const tier = await currentTier(await createClient());
   const result = zip ? await load(zip, tier) : undefined;
-  if (typeof result === "object") return <PharmacyFinder initial={result} />;
+  if (typeof result === "object") return <PharmacyFinder initial={result} actionBar />;
 
   return (
     <div className="space-y-3">
       {result === "no-zip" && <Notice tone="warning">We couldn&apos;t find ZIP code {zip}.</Notice>}
       {result === "unavailable" && <Notice tone="danger">Map data is unavailable right now. Try searching again shortly.</Notice>}
-      <PharmacyFinder />
+      <PharmacyFinder actionBar />
     </div>
   );
 }

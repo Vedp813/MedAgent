@@ -66,10 +66,11 @@ medagent/
 │   ├── page.tsx                  # Home: price-check form (public, plain GET form → /results)
 │   ├── login/                    # Login + signup form, server actions
 │   ├── auth/callback/route.ts    # Email confirmation landing
-│   ├── dashboard/                # Protected. layout.tsx (Navbar) + loading.tsx
-│   │   ├── page.tsx              # Ask (chat — also drug prices + pharmacy map) · plan/ (EOB) · account/ (export/delete)
-│   ├── pharmacies/page.tsx       # Public pharmacy search (map + list)
-│   ├── results/                  # Public — results page (chat needs login)
+│   ├── (member)/                 # Route group (no URL prefix), protected: layout.tsx (auth + ChatProvider) + loading.tsx
+│   │   ├── ask/page.tsx          # /ask — the chat (also drug prices + pharmacy map)
+│   │   └── account/page.tsx      # /account — export / delete. Old /dashboard* URLs 308-redirect (next.config.ts)
+│   ├── pharmacies/page.tsx       # Pharmacy search: page is public, searching needs login (?zip= / ?locate=1 resume)
+│   ├── results/                  # Protected — results page
 │   │   ├── page.tsx              # Layout + two <Suspense> streams
 │   │   ├── params.ts             # CheckParams (zod) for /results?drug=&quoted=&qty=&copay=&zip=&product=
 │   │   ├── Diagnosis.tsx         # lookupDrug → strength picker → latest EOB → diagnose()
@@ -82,7 +83,7 @@ medagent/
 ├── components/
 │   ├── search/                   # PriceList (chat price card), EOBUpload (+ uploadEOB, shared with the chat)
 │   ├── map/                      # Map and pharmacy pin components
-│   ├── chat/                     # ChatProvider (state + stream + EOB attach, in dashboard layout) + ChatPanel (UI)
+│   ├── chat/                     # ChatProvider (state + stream + EOB attach, in the (member) layout) + ChatPanel (UI)
 │   ├── pharmacy/                 # Pharmacy card and modal components
 │   ├── nav/                      # Navbar (every page: logo · Check/Ask/Pharmacies · UserMenu or LoginLink; bottom bar on phones)
 │   └── ui/                       # Shared UI: Logo (capsule mark = app/icon.svg), Notice, Spinner + LoadingCard, SubmitButton
@@ -113,7 +114,7 @@ medagent/
 ├── lib/tiers.ts                  # Free vs Plus: tierOf(), currentTier(), limitPharmacies(), PLUS_FEATURES
 ├── lib/redact.ts                 # redactPII(): SSN / email / phone / member ID out of chat messages
 ├── scripts/plan.ts               # `npm run plan -- <email> plus|free`, `npm run plan -- --waitlist`
-└── proxy.ts                      # Next 16 name for middleware: refreshes session, guards /dashboard + /results
+└── proxy.ts                      # Next 16 name for middleware: refreshes session, guards /ask, /account + /results
 ```
 
 ---
@@ -213,57 +214,81 @@ and `scripts/ingest.ts` — never for user data, never in the browser.
 
 ---
 
-## The diagnosis engine — the most important piece of logic
+## The diagnosis engine — the most important piece of logic (rebuilt in Phase 2)
 
-File: `lib/services/DiagnosisEngine.ts`
+File: `core/diagnose.ts` — pure TypeScript, no AI, no I/O. `diagnose(plan, drug, quote, pharmacyPrices) → { verdict, reasons }`.
+(The old `lib/services/DiagnosisEngine.ts` was deleted in Phase 2; `lib/services/PriceCheck.ts` builds the inputs.)
 
-This is pure TypeScript business logic. No AI, no API calls. Just rules.
-
-API: `diagnose(input): Diagnosis` and `expectedPrice(input): number | null`.
-
-```typescript
-DiagnosisInput = {
-  eob: { deductibleTotal, deductibleMet, oopMax, oopMet, formularyTier, planName }   // all nullable (from EOB)
-  drug: { name, rxcui, cashPrice, isBrand, genericCashPrice: number | null, isSpecialty }  // from DrugPricingService
-  pharmacy: { name, inNetwork: boolean | null }    // null = unknown
-  copay: number | null                              // flat copay on the insurance card (user enters)
-  quotedPrice: number                               // what the pharmacy asked for
-  copayAssistance?: { used, deductibleMetBefore }   // for the accumulator rule
-}
-Diagnosis = { reasons, findings: { reason, certainty: 'confirmed'|'possible', detail, action }[],
-              expectedPrice: number | null, actualPrice, overcharge: number | null, diagnosis: string, actionItems: string[] }
-```
-
-`DiagnosisReason` is a const object (same names/values as an enum), always reported in this order:
-
-| # | Reason | Rule | Certainty |
-|---|--------|------|-----------|
-| 1 | DEDUCTIBLE_NOT_MET | deductibleMet < deductibleTotal | confirmed |
-| 2 | WRONG_NETWORK | pharmacy.inNetwork === false | confirmed |
-| 3 | DAW_CODE | the dispensed drug is a brand and a cheaper same-strength generic exists (user picks the product from their label) | possible |
-| 4 | PRIOR_AUTH | quote ≥ 90% of cash price, deductible not the cause, in network, above expected → claim likely rejected | possible |
-| 5 | STEP_THERAPY | same as 4, and the drug is brand or specialty | possible |
-| 6 | NO_COUPON | quote > cash price (+ tolerance) → paying cash is cheaper | confirmed |
-| 7 | SPECIALTY_RX | drug.isSpecialty | confirmed |
-| 8 | ACCUMULATOR_ADJUSTER | copay assistance used, but deductibleMet didn't increase since the earlier EOB | possible |
-
-Expected price (what the patient should pay if the plan works correctly):
-- Deductible not met: full price if it fits in the remaining deductible, else remaining deductible + copay
-  (the spec's `Math.min(cashPrice, remaining)`, plus the copay on the part above the deductible).
-- Deductible met: `min(copay, price)`. Unknown copay and deductible → `null` (UI asks for them).
-- Always capped by what's left of the out-of-pocket max (so $0 once it's reached).
-- "Above" means more than `max($1, 5%)` over, so rounding never triggers a finding.
-
-- Quote more than tolerance *below* the expected price → the diagnosis says it's below our estimate (the plan's
-  negotiated price is probably lower than our list-based estimate). Never call that a "match".
-
-Tests: `DiagnosisEngine.test.ts` — 27 tests (each reason alone, expected price, combinations, determinism, and the
-real brand-Lipitor case found in browser testing: $250 charged vs $582.68 estimate).
-Mutation-checked: breaking any rule fails at least one test.
+- **One verdict object** (`kind`, `shouldPay`, `source`, `savings`, `headline`, `action`, `link`): the headline, the
+  "should pay" number and the action all come from it, so they can't disagree — every fixture asserts this.
+  Kinds: `copay_card`, `cheaper_price`, `preferred_pharmacy`, `plan_cost`, `plan_cost_ok`, `deductible_stage`,
+  `deductible_stage_capped`, `oop_met`, `depends_on_deductible` (shouldPay null, `ifMet` set), `need_plan`,
+  `no_insurance_no_price`. A better option (verified copay card, real published price) replaces the plan cost
+  only when it's cheaper.
+- **8 reasons, each Likely / Possible / Ruled out** with a sentence from `core/knowledge/reasons.json` templates
+  filled with the user's numbers (`fill()` throws on a missing variable). Ranked Likely → Possible → Ruled out.
+- Rules: unknown deductible = Possible, **never assumed met**. Cash/discount comparisons use **real prices only**
+  (`PharmacyPrice`, `sample: true` = mock, never recommended). NADAC is `drug.fairPrice`, shown only as a
+  "Fair-price reference". Copay cards fire only for commercial plans; ruled out for Medicare/Medicaid; Possible when
+  the plan type is unknown; only `verified` entries with a printed amount set a price.
+- Tier: specialty → generic → preferred brand → non-preferred. ponytail: without the plan's formulary a brand is
+  assumed "preferred" (Part D formulary data, Phase 5, fixes this).
+- The form's "copay on your card" fills the plan's cost for this drug when the saved plan doesn't have one
+  (`withFormCopay`).
+- Tests: `core/diagnose.test.ts` — 12 (deductible not met, non-preferred pharmacy, copay card, cash cheaper,
+  Medicare Part D, unknown deductible, no insurance, OOP met, no plan, mock-only prices, tolerance, determinism).
 
 **Never use AI for the diagnosis logic. It must be deterministic and testable.**
 
----
+## Plan step + free document reading (Phase 2)
+
+All platform-independent logic lives in **`core/`** (see `core/README.md`) for reuse by a future React Native app:
+`diagnose`, field matching, knowledge base, `VectorStore`, types, fixtures, typed API client. ESLint blocks Next/React,
+browser globals, Node modules and app imports inside `core/` (tests excepted). `core/` imports use `.ts`
+extensions and `with { type: "json" }` so plain Node (`--experimental-strip-types`), Vitest and Turbopack all run it.
+
+- Adapters (`core/adapters.ts`): `OcrEngine` → web `lib/web/ocr.ts` (Tesseract.js images; pdf.js text layer, or
+  OCR of rendered pages; EXIF rotation, upscale, grayscale, contrast stretch, retries 90/180/270° if confidence < 60%).
+  `Embedder` → web `lib/web/embedder.ts` (Transformers.js), Node `lib/node/embedder.ts` (scripts/tests only —
+  onnxruntime-node is ~290 MB, never import it from app code). RN later: ML Kit OCR, onnxruntime-react-native.
+- Pinned model (`core/embedding.ts`): `Xenova/all-MiniLM-L6-v2` @ `751bff3…`, q8, mean pooling, normalized,
+  384 dims, **one text per model call** (q8 activation scaling depends on the batch: measured cosine 0.99 between
+  batched and single). `knowledge.vectors.json` stores the model id; a test fails if any embedder differs.
+- Everything runs on the device and is self-hosted: `scripts/vendor-assets.mjs` (postinstall) copies Tesseract,
+  pdf.js, Transformers.js (`transformers.min.js` bundles ONNX Runtime; vendor all `ort-wasm-simd-threaded*` variants —
+  it asks for `.asyncify`) and the model into `public/vendor` (git-ignored, ~90 MB on the server, ~40 MB downloaded
+  once per browser on the scan/FAQ path only). CSP adds `'wasm-unsafe-eval'` and `worker-src 'self' blob:`;
+  `style-src-attr 'unsafe-inline'` for `style=""` attributes (scripts and `<style>` stay nonce-only).
+- Field matching (`core/fields.ts`): OCR lines → candidates (label + money / % / ID), scored by embedding
+  similarity to synonym sets + label regexes, × OCR confidence; accepted at ≥ 0.6, else blank and highlighted.
+  Rx IDs need their exact label (BIN/PCN embed too close). Member/group IDs must contain digits. Plan type,
+  plan name, preferred pharmacy come from keywords. 6 tests on fake cards/EOBs (UHC, BCBS, Aetna, commercial EOB,
+  Part D EOB, blurry) in `core/fixtures/ocr.ts`.
+- Knowledge base (`core/knowledge/*.json`): 8 reasons (templates + counter script), 14 terms, 10 scripts, copay
+  cards (Eliquis, Xarelto verified 2026-10-22; Jardiance unverified, no amounts). `npm run build:kb` →
+  `knowledge.vectors.json` (111 KB, loaded server-side). Results show the best explanation/script per fired reason
+  (`retrieveForDiagnosis`). FAQ: the question is embedded in the browser, only the vector goes to
+  `POST /api/knowledge/search`. 14 tests incl. each reason's question → its own entry first.
+- Plan storage (`lib/plan/store.ts`): signed in → `plans` table, AES-256-GCM ciphertext (`lib/plan/crypto.ts`,
+  key `PLAN_ENCRYPTION_KEY`, AAD = user id); anonymous → encrypted httpOnly session cookie `ma_plan`. If the
+  `plans` table is missing, a signed-in save falls back to the cookie. Older EOB uploads (`eob_documents`) are
+  still read as a plan when nothing else is saved. Plan fields are never logged. `planForModel()` strips member,
+  group and Rx IDs before anything reaches the chat model. **Run `20261023000000_plans.sql`.**
+- Insurance and EOBs are stored separately (2026-10-26). `plans` = the card / typed-in plan (one row: type, name,
+  deductible, OOP max, tier costs, pharmacy, IDs — no "met" numbers). `eob_statements` = one encrypted row per EOB
+  (statement date + deductible/OOP total and met), RLS own rows; anonymous: cookie `ma_eob` (latest only).
+  `getPlan()` = `combinePlan(card, latestEob(eobs))` (core/plan.ts): the newest EOB's numbers win. API:
+  `GET /api/plan` → `{card, eobs}`, `POST /api/plan/eobs`, `DELETE /api/plan/eobs/[id]`. Account export decrypts
+  both; account delete removes both. **Run `20261026000000_eob_statements.sql`.**
+- EOB scan: `core/eobRules.ts` (the deterministic layout rules, shared with the PDF parser `EOBParser.ts`) runs
+  first on the PDF's reading-order text (`OcrEngine.recognize` → `text`; line grouping by y interleaves columns),
+  then the similarity matcher fills the rest. Text-layer PDFs read up to 30 pages (summaries are often last),
+  OCR only the first 4 scanned pages. Browser-verified on the 8 public samples: same numbers as the server parser.
+- UI: `/plan` (public) has two sections: "Your insurance" → `PlanSetup` (Scan my card / Enter it myself / No
+  insurance) → `PlanForm` (confidence chips, "I don't know" on every field); "Your EOBs" → `EobSection` (list newest
+  first, "Used for checks" on the newest, delete, scan or enter → `EobForm`). A card scan that looks like an EOB is
+  offered as one (`Extraction.docType`). Home shows "Step 1 · Your plan" above the drug form. `GET/PUT/DELETE /api/plan`
+  works anonymously (cookie) by design — the one API route without a login requirement besides auth.
 
 ## The RAG pipeline — for insurance knowledge questions
 
@@ -320,12 +345,12 @@ plans differ in details (the prompt says "general information, not advice about 
 
 `POST /api/chat {sessionId?, message (1–1000 chars), check?}` → streams newline-delimited JSON events:
 `text` (answer pieces), `tool` (status label, e.g. "Checking your price"), `sources`, `done {sessionId}`, `error`.
-UI: `components/chat/ChatPanel.tsx` — on the dashboard and under the diagnosis on `/results` (gets the on-screen
+UI: `components/chat/ChatPanel.tsx` — on `/ask` and in the drawer on `/results` (gets the on-screen
 `check`, so "why was I charged this much?" needs no details). Input stays locked until the reply finishes.
 
 - History: `chat_sessions` / `chat_messages` (RLS). Last 20 messages go back to the model. Only final text is
-  stored (no tool calls). State lives in `ChatProvider` in the dashboard layout, so it survives tab switches (even
-  mid-reply). On load, `latestChat()` restores the user's latest session (dashboard and /results share it);
+  stored (no tool calls). State lives in `ChatProvider` in the (member) layout, so it survives tab switches (even
+  mid-reply). On load, `latestChat()` restores the user's latest session (/ask and /results share it);
   "New chat" starts a new session.
 - EOB attach (paperclip, Plus only): same `uploadEOB()` as the Plan page → rule parser → saved row; the chat then
   asks the model to explain it, and the model reads the structured fields via `get_my_plan` (PHI boundary holds).
@@ -424,9 +449,10 @@ File: `lib/services/PharmacyService.ts` (server-only), exposed as `GET /api/phar
 ## Price check flow (Phases 6–7)
 
 1. `/` (public): drug, amount charged, quantity, copay on card (optional), ZIP (optional). A GET form → `/results?...`.
-2. Public since 2026-10-21: `/`, `/results`, `/pharmacies` and `GET /api/pharmacies` work logged out (no saved
-   plan → copay-only diagnosis, no audit rows). Only `/dashboard*` (Ask, plan, account) is protected in `proxy.ts`.
-   On /results a logged-out user sees "Log in to chat" → `/login?next=<this results URL>`, so the check survives.
+2. Visible logged out (2026-10-21): `/` and `/pharmacies`, with the full Navbar (Check · Ask · Pharmacies + Log in).
+   Every *result* needs login: `/results`, `/ask` and `/account` (proxy.ts → `/login?next=<full URL>`, so the filled-in
+   check comes back), and a pharmacy search (`/api/pharmacies` is 401; `PharmacyFinder signedIn={false}` sends the
+   user to login with `next=/pharmacies?zip=…` or `?locate=1`, which re-runs that search on arrival).
    `next` is kept on every redirect back to /login (wrong password, sign-up message). Google and email confirmation
    carry it in the `auth_next` cookie (1h), not in the callback URL — Supabase falls back to the Site URL when a
    redirect URL with `?next=` isn't allow-listed. Allow-list `<origin>/auth/callback` for localhost and production.
@@ -471,7 +497,7 @@ Done (technical safeguards that need no paid service):
 - Access control: RLS on every table; Storage per-user folders; Plus-only uploads; secret key server-only.
 - Audit trail: EOB_READ/WRITE/FILE_DELETE, DRUG_SEARCH, CHAT_MESSAGE, ACCOUNT_EXPORT/DELETE; kept after account
   deletion (hardening migration).
-- Right of access / deletion: `GET /api/account/export` (JSON download of everything), dashboard "Delete account
+- Right of access / deletion: `GET /api/account/export` (JSON download of everything), /account "Delete account
   and data" (type DELETE) — deletes files and rows with the user's session, then the login via the admin API.
   **Requires `20261011000000_hardening.sql`**; before it, the data is deleted but the login is not.
 - Transport and browser: HSTS, nosniff, X-Frame-Options DENY, strict Referrer-Policy, Permissions-Policy, no
@@ -564,6 +590,11 @@ SUPABASE_SECRET_KEY=                    # sb_secret_... server only — never pr
 GOODRX_API_KEY=                 # until approved
 GEMINI_CHAT_MODEL=              # override gemini-flash-lite-latest
 GEMINI_CHAT_FALLBACK_MODEL=     # override gemini-flash-latest
+NEXT_PUBLIC_CONTACT_EMAIL=      # shown on /terms and /privacy; without it they point to Account (export/delete)
+
+# Plan encryption (required since Phase 2): 32 random bytes, base64 — `openssl rand -base64 32`. Generate locally,
+# never share; changing it makes saved plans unreadable (users re-enter them).
+PLAN_ENCRYPTION_KEY=
 ```
 
 Maps, RxNorm, NADAC and Overpass need no keys.
@@ -589,41 +620,80 @@ Day 1 launch: Tier 1 + Tier 2 only. Build Tier 3 and 4 after first 500 users.
 |-------|-------------|
 | `/` | Home page — search bar, recent checks, pharmacy map preview |
 | `/results` | Results page — pharmacy ranking, map, chat panel, pharmacy modal |
-| `/dashboard` | User dashboard — search history, saved EOBs, total savings |
+| `/ask` | The chat (was `/dashboard`; redirects) |
+| `/account` | Download or delete your data (was `/dashboard/account`) |
+| `/plan` | Your insurance + EOB statements (public; signed in = saved to the account) |
 | `/login` | Supabase Auth form (log in + sign up) |
 | `/auth/callback` | Email confirmation landing |
+| `/terms`, `/privacy` | Terms of Use, Privacy Policy (public). Written from what the code does — update them when data handling changes |
 | `/api/chat` | Streaming chat with tool use (POST, NDJSON) |
 | `/api/eob` | EOB parse endpoint (POST) |
 | `/api/drugs` | Drug lookup and price check (GET) |
 | `/api/pharmacies` | Nearby pharmacy search (GET) |
 
-Every API route calls `supabase.auth.getUser()` first and returns 401 if there is no user — except
-`GET /api/pharmacies` (public: no user data, cached per ~1 km cell).
+Every API route calls `supabase.auth.getUser()` first and returns 401 if there is no user.
 
 ---
 
-## UI design language — match this exactly
+## UI design language — match this exactly (redesign 2026-10-27, taste-skill direction "One motif")
 
-- Light gray page background (`#F9FAFB`)
-- White card backgrounds with 0.5px gray borders
-- Teal primary accent (`#1D9E75`)
-- Border radius: 8px controls, 12px cards, 20px pills
-- Font: Inter or DM Sans, weights 400 and 500 only — never 600 or 700
-- Success: `#D1FAE5` background, `#065F46` text
-- Warning: `#FFFBEB` background, `#FDE68A` border, `#92400E` text
-- Danger: `#FEE2E2` background, `#991B1B` text
-- No dark backgrounds, no gradients, no heavy shadows
-- Mobile-first (the app is also installed on phones as a PWA): design at 375px wide first, `sm:` for wider;
-  inputs `text-base` (≥16px, or iOS zooms in); buttons/inputs at least `h-11` (44px tap target);
-  stack controls vertically on mobile; no horizontal scrolling
+Built with the design skills in `skills-lock.json` (Leonxlnx/taste-skill for art direction + its lint/inspector;
+emilkowalski/skills for motion). They are not installed locally: fetch from GitHub when needed.
+- **Motif:** the capsule from the logo (half solid, half outline = the gap between what you paid and should pay).
+  Buttons are capsules (`buttonClass` → `rounded-full` + `press`), the home hero stage and the login panel have the
+  capsule's round end (`rounded-tl-[240px]`), the "Check" CTA band has round top corners, screenshots sit in capsules,
+  the slider thumb is a capsule (`.capsule-range`).
+- **Palette "Orange and black"** (prescription-bottle orange): `--brand #ff7a1f` in both themes, text on it always
+  `--on-brand #050f16` (white fails). Page cool paper `#f4f5f7` / blue-black `#070d12`. Overcharge/danger is crimson
+  (`--coral`, `--on-coral`), kept apart from the orange. Tokens in `app/globals.css` as `light-dark()`; Tailwind names
+  `brand / brand-ink / brand-soft / on-brand / coral / on-coral / amber / page / surface / surface-2 / ink / muted / faint`.
+  Every pair checked ≥ 4.5:1. Icons (`app/icon.svg`, PNGs) are orange with the blue-black capsule.
+- **Type:** Libre Franklin (interface + display: 700/800, tracking −0.035em, leading 0.95) and Source Serif 4 for
+  reading (`.prose-serif`: home prose, page leads, legal text, chat answers). Page headings via `PageTitle`.
+- **House rules (taste-skill):** no gradients, no shadows at rest (`--glow` is a hairline; `shadow-float` only on menus/
+  drawers), no eyebrow labels over headings, no step numbering, no icon-card grids, headlines ≤ 2 lines.
+- **Motion** (tokens `--ease-out/expo/in-out/soft`, `--t-*`): press scale 0.97 on every button and `.press`; scroll
+  reveals via `<Reveal>` + `data-reveal-item` (once per element, starts visible); `.shutter` = the one loud move (home hero stage, login
+  panel); accordions open with `.acc-panel` (grid rows 0fr→1fr); everything off under `prefers-reduced-motion`.
+- **Home page** (`app/page.tsx`): live hero (`HeroDemo` — the real `diagnose()` on a Part D sample; the slider moves
+  "deductible paid" $0–615 and the answer goes $250 → $47) · the check form · `HowItWorks` (tinted accordion with real
+  interface fragments) · `ReasonSwitches` (sentences with switches) · "What you get back" (real app screenshots in
+  `public/home/*-{light,dark}.webp`, sample data — re-shoot when the results page changes) · FAQ (`<details name>`) ·
+  one-word "Check" band. Checked with the taste inspector at 1440/768/390: remaining items are defended (sticky navbar
+  passes over the hero number, form outline, form helper sizes, no honest video for this subject).
+- Radius 16 cards, 12 inputs in forms, 999 buttons/chips/pills. Icons: lucide-react, 20 inline / 24 in cards.
+- Components (`components/ui`, `components/results`): `buttonClass`/`Button`/`ButtonLink` (primary brand,
+  secondary, ghost; h-12, full width on phones), `Field` (52px, label above, helper/error below, `money` = "$"
+  prefix + decimal keypad), `Chip`/`PriceChip` (Estimate · Published · Plan data · Copay card)/`StatusChip`
+  (Confirmed coral · Possible amber · Ruled out / Can't tell yet muted — always with text + icon), `Skeleton`,
+  `Notice` (= Empty/ErrorState, optional action), `CopyButton` (+ "Copied" toast), `VerdictCard`, `ReasonCard`
+  (+ copyable counter script from `components/results/reasons.tsx`), `PharmacyRow`, map label pins (`.pin*` CSS).
+- "Suggestion, not a fixed output" (2026-10-26): said in `SiteFooter` (root layout, every page but the Ask chat),
+  at the bottom of every `VerdictCard`, in the chat header, and on login ("By continuing you agree to…").
+- Honest numbers: every price has a source chip. Per-pharmacy prices don't exist yet (GoodRx) → rows and pins show
+  distance, the badge is "Nearest", never an invented "Best price".
+- Motion: `.rise` fade-and-rise (stagger `--i` × 40ms), verdict `CountUp`; all off under `prefers-reduced-motion`.
+- Mobile-first, one-handed: ≥44px targets, key actions in a sticky bottom bar above the tab bar, no horizontal
+  scroll at 360px. Lighthouse accessibility 100 on home and results (2026-10-22).
 
-- Loading: every dynamic route has a `loading.tsx` (without it, navigation waits for the whole server render and
-  looks frozen). Loaders say what we're waiting for (`LoadingCard label hint`), never a bare gray box.
+- Navbar is rendered once in `app/layout.tsx` (not per page), so it stays on screen between tabs; it hides itself
+  on /login. "Who is signed in" for display comes from `getSessionEmail()` / `getClaims()` (verified token, no
+  auth-server round trip: Pharmacies/Terms render in <20ms vs 120–340ms with `getUser()`). `lib/plan/store.ts` uses
+  the token's `sub` as the user id; RLS still enforces access. Keep `getUser()` only where a fresh user record
+  matters (tier, account actions).
+- Scroll reveals: wrap a section in `<Reveal>` (components/ui/Reveal.tsx, `data-reveal-item` children stagger). Its
+  state is React state set after that section hydrates, starting visible. Don't reveal by mutating DOM from a global
+  script: the first version (an `html.js` class) left the home page blank after a tab click, and the second
+  (rewriting attributes) caused React hydration warnings — React 19 also flags attributes it didn't render.
+- Loading: `app/loading.tsx` covers every tab (feedback ~15ms after a click, measured 2026-10-26); /dashboard and
+  /results have their own. Without one, navigation waits for the whole server render and looks frozen. Loaders say what we're waiting for (`LoadingCard label hint`), never a bare gray box.
   Form buttons use `SubmitButton`; the home form is `next/form` so `/results/loading.tsx` is prefetched.
 
-Results page layout (2026-10-21): wide screens fit one screen — diagnosis (400px, scrolls on its own) | `ResultsTabs`
-("Ask about this" chat / "Pharmacies near ZIP" map, both kept mounted; PharmacyMap re-fits when its tab is shown).
-Phones: diagnosis, then the tabs, normal page scroll.
+Results page layout (2026-10-22): answer first. Wide: sticky 420px column (VerdictCard → reasons) | map (45vh,
+label pins, nearest in brand blue) over the ranked PharmacyRow list (8, then "Show all"). Phones: verdict → "Why" chips →
+pharmacies (List/Map toggle) → reasons, plus a sticky bar (Directions to nearest · Ask). Verdict, reasons and
+pharmacies stream separately (`getCheckResult` is `cache()`d so verdict + reasons share one lookup). Chat is a
+drawer (`ChatDrawer`: side panel / bottom sheet) opened by the floating "Ask about this" button or the bar.
 
 ---
 
@@ -669,6 +739,10 @@ Update this section as you build:
 - [x] Phase 10 — Tiers + Plus gating + waitlist (no payment processor by choice; `npm run plan` grants Plus)
 - [x] Phase 11 — HIPAA hardening, free-tier part (PDF deletion, PII redaction, export/delete account, CSP + security
       headers, audit retention). **Run `20261011000000_hardening.sql`.** BAA-dependent items listed above are not done.
+- [x] Phase 2 (rebuild, 2026-10-26) — Your plan (scan on device / manual / none), deductible-aware engine in `core/`,
+      knowledge base + local vectors, encrypted plan storage. 88 tests. **Run `20261023000000_plans.sql`, add
+      `PLAN_ENCRYPTION_KEY` to Vercel.** Not done (Phase 1 of the rebuild plan): check still in the URL, starter-pack
+      quantity, drug autocomplete.
 - [ ] Phase 12 — Beta launch
 
 ---
