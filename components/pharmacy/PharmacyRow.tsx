@@ -22,7 +22,7 @@ export default function PharmacyRow({ p, nearest, selected, onSelect }: { p: Pha
   return (
     <li
       id={`pharmacy-${p.id}`}
-      className={`rounded-[16px] border bg-surface p-4 transition ${nearest || selected ? "border-brand" : "border-line"} ${selected ? "bg-surface-2" : ""}`}
+      className={`rounded-card border bg-surface p-4 transition-colors ${nearest || selected ? "border-brand" : "border-line"} ${selected ? "bg-surface-2" : ""}`}
     >
       <button type="button" onClick={onSelect} aria-pressed={selected} className="flex w-full items-start gap-3 text-left active:opacity-80">
         <span aria-hidden className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-brand-soft font-display text-lg font-bold text-brand-ink">
@@ -76,15 +76,15 @@ export default function PharmacyRow({ p, nearest, selected, onSelect }: { p: Pha
 export function PharmacyRowsSkeleton() {
   return (
     <div role="status" aria-label="Finding pharmacies" className="space-y-3">
-      <div className="skeleton h-64 rounded-[16px] lg:h-[45vh]" />
+      <div className="skeleton h-64 rounded-card lg:h-[45vh]" />
       {[0, 1, 2].map((n) => (
-        <div key={n} className="flex items-center gap-3 rounded-[16px] border border-line bg-surface p-4">
+        <div key={n} className="flex items-center gap-3 rounded-card border border-line bg-surface p-4">
           <div className="skeleton h-10 w-10 rounded-full" />
           <div className="flex-1 space-y-2">
-            <div className="skeleton h-5 w-2/3 rounded-[12px]" />
-            <div className="skeleton h-4 w-1/2 rounded-[12px]" />
+            <div className="skeleton h-5 w-2/3 rounded-control" />
+            <div className="skeleton h-4 w-1/2 rounded-control" />
           </div>
-          <div className="skeleton h-8 w-12 rounded-[12px]" />
+          <div className="skeleton h-8 w-12 rounded-control" />
         </div>
       ))}
     </div>

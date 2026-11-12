@@ -14,7 +14,7 @@ export default async function MemberLayout({ children }: { children: React.React
 
   return (
     <>
-      <main className="mx-auto w-full max-w-5xl space-y-6 px-4 pt-6 pb-24 sm:px-6 sm:pb-10">
+      <main className="container space-y-(--space-lg) pt-(--space-lg) pb-24 sm:pb-(--space-xl)">
         <ChatProvider userId={user.id} tier={tierOf(user)} initial={chat}>
           {children}
         </ChatProvider>

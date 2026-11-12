@@ -12,11 +12,11 @@ export default function PriceList({ result }: { result: DrugLookup }) {
     <div className="space-y-3">
       <div>
         <h3 className="font-medium capitalize">{result.genericName}</h3>
-        {result.brandNames.length > 0 && <p className="text-sm text-gray-600">Brand names: {result.brandNames.join(", ")}</p>}
+        {result.brandNames.length > 0 && <p className="text-sm text-muted">Brand names: {result.brandNames.join(", ")}</p>}
       </div>
 
       {result.products.length === 0 && (
-        <p className="rounded-lg border-[0.5px] border-warning-border bg-warning-bg px-3 py-2 text-sm text-warning">
+        <p className="rounded-control border-[0.5px] border-warning-border bg-warning-bg px-3 py-2 text-sm text-warning">
           No government price data for this drug yet.
         </p>
       )}
@@ -25,12 +25,12 @@ export default function PriceList({ result }: { result: DrugLookup }) {
         {result.products.map((p) => {
           const generic = p.isBrand ? genericFor(p) : undefined;
           return (
-            <li key={p.description} className="rounded-xl border-[0.5px] border-gray-300 bg-white p-3">
+            <li key={p.description} className="rounded-xl border-[0.5px] border-line bg-white p-3">
               <div className="flex items-start justify-between gap-3">
                 <div className="min-w-0 space-y-1">
                   <p className="font-medium wrap-break-word">{p.description}</p>
                   <div className="flex flex-wrap gap-1 text-xs">
-                    <span className={`rounded-full px-2 py-0.5 ${p.isBrand ? "bg-gray-100 text-gray-700" : "bg-success-bg text-success"}`}>
+                    <span className={`rounded-full px-2 py-0.5 ${p.isBrand ? "bg-surface-2 text-muted" : "bg-success-bg text-success"}`}>
                       {p.isBrand ? "Brand" : "Generic"}
                     </span>
                     {p.isSpecialty && <span className="rounded-full bg-warning-bg px-2 py-0.5 text-warning">Specialty</span>}
@@ -38,15 +38,15 @@ export default function PriceList({ result }: { result: DrugLookup }) {
                 </div>
                 <div className="shrink-0 text-right">
                   <p className="font-medium">{money(p.estimatedCashPrice)}</p>
-                  <p className="text-xs text-gray-500">for {result.quantity}</p>
+                  <p className="text-sm text-muted">for {result.quantity}</p>
                 </div>
               </div>
-              <p className="mt-2 text-xs text-gray-500">
+              <p className="mt-2 text-sm text-muted">
                 Pharmacy pays {money(p.unitCost)} per {p.pricingUnit === "EA" ? "unit" : p.pricingUnit.toLowerCase()}
               </p>
               {generic && generic.estimatedCashPrice < p.estimatedCashPrice && (
-                <p className="mt-2 rounded-lg bg-success-bg px-3 py-2 text-sm text-success">
-                  Generic is about {money(generic.estimatedCashPrice)} — save {money(p.estimatedCashPrice - generic.estimatedCashPrice)}
+                <p className="mt-2 rounded-control bg-success-bg px-3 py-2 text-sm text-success">
+                  Generic is about {money(generic.estimatedCashPrice)}, so you save {money(p.estimatedCashPrice - generic.estimatedCashPrice)}
                 </p>
               )}
             </li>
@@ -54,7 +54,7 @@ export default function PriceList({ result }: { result: DrugLookup }) {
         })}
       </ul>
 
-      <p className="text-xs text-gray-500">
+      <p className="text-sm text-muted">
         Estimated cash price = what pharmacies pay (CMS NADAC, week of {result.asOf}) + a typical {money(result.dispensingFee)} dispensing
         fee. Real prices vary by pharmacy.
       </p>

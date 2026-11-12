@@ -1,10 +1,10 @@
 // Shared class strings for the design system (tokens live in app/globals.css). Used by the components in this folder
 // and by links that need to look like buttons.
 
-export const card = "rounded-[16px] border border-line bg-surface";
+export const card = "rounded-card border border-line bg-surface";
 
-// The motif (taste-skill direction "One motif"): the capsule from the logo, half solid and half outline — the gap
-// between what you paid and what you should pay. Buttons are capsules; the hero stage and the CTA take its ends.
+// Buttons take the logo's capsule end (a full pill); everything else is square-cornered at the card or control radius.
+// One filled primary per screen; secondaries outlined in the field colour.
 
 export type ButtonVariant = "primary" | "secondary" | "ghost";
 
@@ -17,7 +17,7 @@ const VARIANTS: Record<ButtonVariant, string> = {
 // Min 44px tall (h-11) for tap targets; `full` = full width on phones, natural width from sm up.
 export function buttonClass(variant: ButtonVariant = "primary", { size = "md", full = false }: { size?: "sm" | "md"; full?: boolean } = {}) {
   return [
-    "press inline-flex items-center justify-center gap-2 rounded-full font-semibold",
+    "press inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-full font-semibold",
     "disabled:cursor-not-allowed disabled:opacity-60",
     size === "md" ? "h-12 px-5 text-base" : "h-11 px-4 text-sm",
     full ? "w-full sm:w-auto" : "",

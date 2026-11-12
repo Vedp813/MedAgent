@@ -32,6 +32,7 @@ yarn-error.log*
 
 # env files (can opt-in for committing if needed)
 .env*
+!.env.example
 
 # vercel
 .vercel
@@ -47,4 +48,9 @@ next-env.d.ts
 /public/vendor
 
 # local test screenshots
-/docs/screenshots
+# working screenshots from development; the README ones (docs/screenshots/*.png) are committed
+/docs/screenshots/*/
+
+# brag launch video output + personal Claude Code settings
+brag-output/
+.claude/settings.local.json

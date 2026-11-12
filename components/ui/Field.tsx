@@ -19,7 +19,7 @@ export default function Field({ label, name, helper, error, optional, money, cla
           aria-invalid={error ? true : undefined}
           {...(money && { type: "number", inputMode: "decimal" as const, step: 0.01, min: 0 })}
           {...input}
-          className={`num h-13 w-full rounded-[12px] border bg-surface-2 text-base text-ink placeholder:text-faint outline-none transition focus:border-brand ${
+          className={`num h-13 w-full rounded-control border bg-surface-2 focus-visible:-outline-offset-2 text-base text-ink placeholder:text-faint transition-colors ${
             money ? "pr-4 pl-8" : "px-4"
           } ${error ? "border-coral" : "border-line-strong"}`}
         />

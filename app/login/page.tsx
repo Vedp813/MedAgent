@@ -7,38 +7,35 @@ import { safeNext } from "@/lib/safeNext";
 import { login, loginWithGoogle, signup } from "./actions";
 
 const input =
-  "h-12 w-full rounded-full border border-transparent bg-surface-2 px-5 text-base text-ink outline-none transition-[border-color] duration-200 placeholder:text-faint focus:border-brand";
+  "h-12 w-full rounded-control border border-line-strong bg-surface-2 px-4 text-base text-ink placeholder:text-faint focus-visible:-outline-offset-2";
 
-// Split screen: the form on the page ground; on wide screens an orange stage cut by the capsule's round end carries
-// the product's question (same motif as the home hero). No navbar here (Navbar hides itself on /login).
+// Split screen in the container: the form on five columns; on wide screens the product's question on a tinted panel
+// beside it. No navbar here (Navbar hides itself on /login).
 export default async function LoginPage({ searchParams }: PageProps<"/login">) {
   const { error, message, next } = await searchParams;
 
   return (
-    <main className="grid flex-1 lg:grid-cols-2">
-      <div className="flex flex-col px-4 pt-6 pb-16 sm:px-6 lg:px-10">
+    <main className="container grid flex-1 gap-(--space-2xl) pt-(--space-lg) pb-(--space-2xl) lg:grid-cols-12 lg:gap-x-(--gap-columns)">
+      <div className="flex flex-col lg:col-span-5">
         <Logo />
-        <div aria-hidden className="mt-8 h-20 rounded-tl-[72px] bg-brand lg:hidden" />
-        <form className="mx-auto mt-10 w-full max-w-sm space-y-5 lg:my-auto">
+        <form className="mt-(--space-2xl) w-full max-w-sm space-y-(--space-lg) lg:mt-(--space-3xl)">
           <div className="space-y-3">
-            <h1 className="font-display text-[clamp(2.25rem,1.6rem+2.6vw,3.25rem)] leading-[0.95] font-extrabold tracking-[-0.035em] text-ink">
-              Sign in
-            </h1>
-            <p className="prose-serif text-lg leading-7 text-ink">Your plan stays private to your account, encrypted.</p>
+            <h1 className="text-(length:--text-display-s) text-ink">Sign in</h1>
+            <p className="prose-serif lead text-ink">Your plan stays private to your account, encrypted.</p>
           </div>
           <input type="hidden" name="next" value={safeNext(next)} />
 
-          {error && <p className="rounded-[16px] bg-coral-soft px-4 py-3 text-[15px] text-ink">{error}</p>}
-          {message && <p className="rounded-[16px] bg-brand-soft px-4 py-3 text-[15px] text-ink">{message}</p>}
+          {error && <p className="rounded-control bg-coral-soft px-4 py-3 text-base text-ink">{error}</p>}
+          {message && <p className="rounded-control bg-brand-soft px-4 py-3 text-base text-ink">{message}</p>}
 
           <label className="block space-y-1.5">
-            <span className="text-[15px] font-medium text-ink">Email</span>
+            <span className="text-sm font-semibold text-ink">Email</span>
             <input name="email" type="email" autoComplete="email" required className={input} />
           </label>
           <label className="block space-y-1.5">
-            <span className="text-[15px] font-medium text-ink">Password</span>
+            <span className="text-sm font-semibold text-ink">Password</span>
             <input name="password" type="password" autoComplete="current-password" minLength={8} required aria-describedby="pw-rule" className={input} />
-            <span id="pw-rule" className="block text-[13px] text-muted">
+            <span id="pw-rule" className="block text-sm text-muted">
               At least 8 characters.
             </span>
           </label>
@@ -56,13 +53,13 @@ export default async function LoginPage({ searchParams }: PageProps<"/login">) {
             <GoogleLogo /> Continue with Google
           </SubmitButton>
 
-          <p className="text-[13px] leading-5 text-muted">
+          <p className="text-sm leading-5 text-muted">
             By continuing you agree to the{" "}
-            <Link href="/terms" className="font-medium text-brand-ink underline">
+            <Link href="/terms" className="font-semibold text-brand-ink underline">
               Terms
             </Link>{" "}
             and{" "}
-            <Link href="/privacy" className="font-medium text-brand-ink underline">
+            <Link href="/privacy" className="font-semibold text-brand-ink underline">
               Privacy Policy
             </Link>
             . MedAgent gives suggestions, not fixed answers.
@@ -70,16 +67,15 @@ export default async function LoginPage({ searchParams }: PageProps<"/login">) {
         </form>
       </div>
 
-      <div className="shutter relative hidden overflow-hidden bg-brand p-14 text-on-brand rounded-tl-[240px] lg:mt-24 lg:flex lg:flex-col lg:justify-end">
-        <div>
-          <p className="font-display text-[clamp(52px,5.2vw,80px)] leading-[0.95] font-extrabold tracking-[-0.035em]">
-            <span className="block">Why $250,</span>
-            <span className="block">not $10?</span>
-          </p>
-          <p className="prose-serif mt-6 max-w-[36ch] text-lg leading-7">
-            Sign in to see the answer for your prescription: what you should pay, why, and where to pay less.
-          </p>
-        </div>
+      <div className="hidden flex-col justify-end rounded-card bg-surface-2 p-(--space-2xl) lg:col-span-6 lg:col-start-7 lg:mt-(--space-3xl) lg:flex">
+        <p className="font-display text-(length:--text-display) leading-none font-extrabold tracking-(--tracking-display) text-ink">
+          Why $250,
+          <br />
+          not $10?
+        </p>
+        <p className="prose-serif lead mt-(--space-lg) text-ink">
+          Sign in to see the answer for your prescription: what you should pay, why, and where to pay less.
+        </p>
       </div>
     </main>
   );

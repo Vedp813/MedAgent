@@ -8,7 +8,7 @@ export default function Progress({ value, label }: { value: number; label: strin
         <span className="num">{pct}%</span>
       </div>
       <div role="progressbar" aria-label={label} aria-valuemin={0} aria-valuemax={100} aria-valuenow={pct} className="h-2 overflow-hidden rounded-full bg-surface-2">
-        <div className="h-full rounded-full bg-brand transition-[width] duration-200" style={{ width: `${pct}%` }} />
+        <div className="h-full origin-left rounded-full bg-brand transition-transform duration-(--dur-short) ease-out motion-reduce:transition-none" style={{ transform: `scaleX(${pct / 100})` }} />
       </div>
     </div>
   );

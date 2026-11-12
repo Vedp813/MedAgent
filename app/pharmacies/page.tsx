@@ -10,7 +10,7 @@ export default async function Pharmacies({ searchParams }: PageProps<"/pharmacie
 
   return (
     <>
-      <main className="mx-auto w-full max-w-5xl space-y-8 px-4 pt-8 pb-24 sm:px-6 sm:pt-14 sm:pb-10">
+      <main className="container space-y-(--space-2xl) pt-(--space-2xl) pb-(--section-gap-s)">
         <PageTitle title="Pharmacies near you" lead="Use your location or a ZIP code. Nearest first, with directions and opening hours where we have them." />
         <PharmacyFinder
           signedIn={user}

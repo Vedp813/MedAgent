@@ -1,0 +1,9 @@
+Your insurance card says $10. The pharmacy says $250. Nobody tells you why.
+
+MedAgent reads your plan, works out what you should actually pay, tells you why the counter price was different, and shows the pharmacies near you. The answer comes from eight written-down rules, not an AI guess.
+
+Free to try: https://med-agent-21.vercel.app
+
+---
+Short version:
+Card says $10, pharmacy says $250. MedAgent tells you why and what you should pay. https://med-agent-21.vercel.app

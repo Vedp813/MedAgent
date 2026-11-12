@@ -26,5 +26,5 @@
   { "id": "term:copay-card", "kind": "term", "title": "Manufacturer copay cards", "tags": ["copay card", "coupon", "savings card"], "applies_when": { "reasons": ["NO_COUPON", "ACCUMULATOR_ADJUSTER"] },
     "body": "Savings cards from drug makers that lower what commercially insured patients pay for a brand drug. Federal rules don't allow them with Medicare, Medicaid or other government coverage." },
   { "id": "term:fair-price", "kind": "term", "title": "Fair-price reference (NADAC)", "tags": ["NADAC", "fair price", "acquisition cost"],
-    "body": "NADAC is the government's survey of what pharmacies pay to buy a drug. It is a reference for a fair price, not what you pay at the counter — retail cash prices are usually higher, especially for brands." }
+    "body": "NADAC is the government's survey of what pharmacies pay to buy a drug. It is a reference for a fair price, not what you pay at the counter. Retail cash prices are usually higher, especially for brands." }
 ]

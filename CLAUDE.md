@@ -635,56 +635,58 @@ Every API route calls `supabase.auth.getUser()` first and returns 401 if there i
 
 ---
 
-## UI design language — match this exactly (redesign 2026-10-27, taste-skill direction "One motif")
+## UI design language — match this exactly (Hallmark redesign, 2026-11-11)
 
-Built with the design skills in `skills-lock.json` (Leonxlnx/taste-skill for art direction + its lint/inspector;
-emilkowalski/skills for motion). They are not installed locally: fetch from GitHub when needed.
-- **Motif:** the capsule from the logo (half solid, half outline = the gap between what you paid and should pay).
-  Buttons are capsules (`buttonClass` → `rounded-full` + `press`), the home hero stage and the login panel have the
-  capsule's round end (`rounded-tl-[240px]`), the "Check" CTA band has round top corners, screenshots sit in capsules,
-  the slider thumb is a capsule (`.capsule-range`).
-- **Palette "Orange and black"** (prescription-bottle orange): `--brand #ff7a1f` in both themes, text on it always
-  `--on-brand #050f16` (white fails). Page cool paper `#f4f5f7` / blue-black `#070d12`. Overcharge/danger is crimson
-  (`--coral`, `--on-coral`), kept apart from the orange. Tokens in `app/globals.css` as `light-dark()`; Tailwind names
-  `brand / brand-ink / brand-soft / on-brand / coral / on-coral / amber / page / surface / surface-2 / ink / muted / faint`.
-  Every pair checked ≥ 4.5:1. Icons (`app/icon.svg`, PNGs) are orange with the blue-black capsule.
-- **Type:** Libre Franklin (interface + display: 700/800, tracking −0.035em, leading 0.95) and Source Serif 4 for
-  reading (`.prose-serif`: home prose, page leads, legal text, chat answers). Page headings via `PageTitle`.
-- **House rules (taste-skill):** no gradients, no shadows at rest (`--glow` is a hairline; `shadow-float` only on menus/
-  drawers), no eyebrow labels over headings, no step numbering, no icon-card grids, headlines ≤ 2 lines.
-- **Motion** (tokens `--ease-out/expo/in-out/soft`, `--t-*`): press scale 0.97 on every button and `.press`; scroll
-  reveals via `<Reveal>` + `data-reveal-item` (once per element, starts visible); `.shutter` = the one loud move (home hero stage, login
-  panel); accordions open with `.acc-panel` (grid rows 0fr→1fr); everything off under `prefers-reduced-motion`.
-- **Home page** (`app/page.tsx`): live hero (`HeroDemo` — the real `diagnose()` on a Part D sample; the slider moves
-  "deductible paid" $0–615 and the answer goes $250 → $47) · the check form · `HowItWorks` (tinted accordion with real
-  interface fragments) · `ReasonSwitches` (sentences with switches) · "What you get back" (real app screenshots in
-  `public/home/*-{light,dark}.webp`, sample data — re-shoot when the results page changes) · FAQ (`<details name>`) ·
-  one-word "Check" band. Checked with the taste inspector at 1440/768/390: remaining items are defended (sticky navbar
-  passes over the hero number, form outline, form helper sizes, no honest video for this subject).
-- Radius 16 cards, 12 inputs in forms, 999 buttons/chips/pills. Icons: lucide-react, 20 inline / 24 in cards.
+Redesigned with the Hallmark skill (full depth, brand kept). The stamp at the top of `app/globals.css` records every
+decision, waiver and dropped item; `.hallmark/` holds the before/after record (`compare.html`).
+- **Tokens:** `app/tokens.css` (Hallmark's scale: type roles `--text-display / -display-s / -section / -title / -lead`,
+  `--space-*`, `--container` 1440 + `--gutter`, `--section-gap*`, `--dur-*`, `--z-*`, radii) and `app/base.css` (the
+  floor: focus ring, `overflow-x: clip`, heading sizes, `.container`). Colours are OKLCH `light-dark()` pairs; the
+  project's names (`page`, `surface`, `surface-2`, `ink`, `muted`, `faint`, `line`, `line-strong`, `brand`, `brand-ink`,
+  `on-brand`, `coral`, `amber`) point at them in `globals.css`. Every pair checked: text ≥ 4.5:1, field edges and focus
+  rings ≥ 3:1, both themes. No colour or font literal outside the token blocks.
+- **Posture: restrained.** Off-white paper (blue-black in dark), blue-black ink, the orange accent only on the primary
+  button, focus rings and the "should pay" figure. No orange fields, blobs or capsule-cut stages.
+- **Type:** Libre Franklin (loaded as the variable font; Turbopack failed to build the static 400/600/800 set) for headings
+  and UI, Source Serif 4 only for reading prose (`.prose-serif`). Three weights in running use: 400, 600, 800
+  (`font-medium` maps to 600, `font-bold` to 800, `<strong>` 600). Headings use the base sizes; never hand-set
+  `text-[clamp(...)]` or tracking.
+- **Signature: the corrected receipt.** `HeroDemo` (home) and `VerdictCard` (results) are the same object: a hairline-ruled
+  list, "Charged at the counter" struck through when too high, "You should pay about" set large in `brand-ink`.
+- **Layout:** everything sits in `.container` (capped, centred) on 12 columns. Home: Stage hero (text 5 / receipt 7) →
+  check form (tinted band) → How it works (real `<ol>`, four steps with interface fragments) → See a check in 20 seconds (`public/home/demo.mp4`, 21s 720p
+  ~0.8 MB, `preload="none"` + `demo-poster.webp`, muted with controls; source composition + synth in `brag-output-2026-11-12-*/work`,
+  re-render when the receipt changes) → What we check (hairline
+  rows) → What you get back (real screenshots in `public/home/*-{light,dark}.webp`, re-shoot when results change) →
+  Questions (hairline `<details>` rows) → ink close band with the check button → footer (colophon block).
+  App screens (/plan, /results, /pharmacies, /login, /ask, /account, legal) are split head-left / content-right or a
+  single column; choices are rows, never icon-tile cards.
+- **Never:** eyebrows or tracked-caps labels, middle-dot meta strings, icon tiles over headings, cards in cards, gradients,
+  decorative switches or vertical text, em or en dashes in copy, `transition: all`, animating width/height, a transform
+  transition without `motion-reduce:`, focus shown by a border change (inputs use the outline, inset).
+- Radius: `rounded-card` (12px) for cards, `rounded-control` (8px) for inputs and bubbles, pills only for buttons/chips.
 - Components (`components/ui`, `components/results`): `buttonClass`/`Button`/`ButtonLink` (primary brand,
-  secondary, ghost; h-12, full width on phones), `Field` (52px, label above, helper/error below, `money` = "$"
-  prefix + decimal keypad), `Chip`/`PriceChip` (Estimate · Published · Plan data · Copay card)/`StatusChip`
-  (Confirmed coral · Possible amber · Ruled out / Can't tell yet muted — always with text + icon), `Skeleton`,
-  `Notice` (= Empty/ErrorState, optional action), `CopyButton` (+ "Copied" toast), `VerdictCard`, `ReasonCard`
-  (+ copyable counter script from `components/results/reasons.tsx`), `PharmacyRow`, map label pins (`.pin*` CSS).
-- "Suggestion, not a fixed output" (2026-10-26): said in `SiteFooter` (root layout, every page but the Ask chat),
-  at the bottom of every `VerdictCard`, in the chat header, and on login ("By continuing you agree to…").
+  secondary, ghost; h-12, full width on phones, never wrap), `Field` (52px, label above, helper/error below, `money` = "$"
+  prefix + decimal keypad), `Chip`/`PriceChip`/`StatusChip` (word + icon, never colour alone), `Skeleton`,
+  `Notice` (= Empty/ErrorState, optional action), `CopyButton` (+ "Copied" toast), `VerdictCard`, `ReasonCard`,
+  `PharmacyRow`, map label pins (`.pin*` CSS; only the nearest carries its distance label).
+- "Suggestion, not a fixed output": said in `SiteFooter` (root layout, every page but the Ask chat), at the bottom of
+  every `VerdictCard`, in the chat header, and on login.
 - Honest numbers: every price has a source chip. Per-pharmacy prices don't exist yet (GoodRx) → rows and pins show
   distance, the badge is "Nearest", never an invented "Best price".
-- Motion: `.rise` fade-and-rise (stagger `--i` × 40ms), verdict `CountUp`; all off under `prefers-reduced-motion`.
 - Mobile-first, one-handed: ≥44px targets, key actions in a sticky bottom bar above the tab bar, no horizontal
-  scroll at 360px. Lighthouse accessibility 100 on home and results (2026-10-22).
+  scroll at 360px.
 
 - Navbar is rendered once in `app/layout.tsx` (not per page), so it stays on screen between tabs; it hides itself
   on /login. "Who is signed in" for display comes from `getSessionEmail()` / `getClaims()` (verified token, no
   auth-server round trip: Pharmacies/Terms render in <20ms vs 120–340ms with `getUser()`). `lib/plan/store.ts` uses
   the token's `sub` as the user id; RLS still enforces access. Keep `getUser()` only where a fresh user record
   matters (tier, account actions).
-- Scroll reveals: wrap a section in `<Reveal>` (components/ui/Reveal.tsx, `data-reveal-item` children stagger). Its
-  state is React state set after that section hydrates, starting visible. Don't reveal by mutating DOM from a global
-  script: the first version (an `html.js` class) left the home page blank after a tab click, and the second
-  (rewriting attributes) caused React hydration warnings — React 19 also flags attributes it didn't render.
+- Motion (all off under `prefers-reduced-motion`): the hero settles in (`.rise`, 8px rise), the verdict number counts
+  up (`CountUp`), results cards and chat messages rise in staggered by `--i`, home sections reveal on scroll with CSS
+  view timelines (`[data-reveal]` on a block: each child rises as it enters the screen; no script, so content is
+  visible where view timelines aren't supported), press scale 0.97 on buttons, disclosures open with `.acc-panel`, the
+  chat drawer slides, the account menu fades in (`@starting-style`), skeletons breathe. Transform and opacity only.
 - Loading: `app/loading.tsx` covers every tab (feedback ~15ms after a click, measured 2026-10-26); /dashboard and
   /results have their own. Without one, navigation waits for the whole server render and looks frozen. Loaders say what we're waiting for (`LoadingCard label hint`), never a bare gray box.
   Form buttons use `SubmitButton`; the home form is `next/form` so `/results/loading.tsx` is prefetched.

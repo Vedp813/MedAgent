@@ -26,7 +26,7 @@ function TabIcon({ icon: Icon }: { icon: LucideIcon }) {
   return <Icon size={20} aria-hidden />;
 }
 
-function Tabs({ className, item }: { className: string; item: (active: boolean) => string }) {
+function Tabs({ className, item, icons = false }: { className: string; item: (active: boolean) => string; icons?: boolean }) {
   const path = usePathname();
   return (
     <ul className={className}>
@@ -35,7 +35,7 @@ function Tabs({ className, item }: { className: string; item: (active: boolean) 
         return (
           <li key={t.href} className="flex-1 sm:flex-none">
             <Link href={t.href} aria-current={active ? "page" : undefined} className={item(active)}>
-              <TabIcon icon={t.icon} />
+              {icons ? <TabIcon icon={t.icon} /> : <PendingMark />}
               {t.label}
             </Link>
           </li>
@@ -45,7 +45,13 @@ function Tabs({ className, item }: { className: string; item: (active: boolean) 
   );
 }
 
-// Top bar on every page: logo · tabs · avatar (or "Log in"). Transparent over the page at the top, solid once
+// Desktop tabs are text only; while a tab's page loads, a small spinner sits beside its name (fixed width, no shift).
+function PendingMark() {
+  const { pending } = useLinkStatus();
+  return <span aria-hidden className="w-4">{pending && <Spinner className="h-4 w-4" />}</span>;
+}
+
+// Top bar on every page: the wordmark, three tabs, then theme and account (or "Log in"). A hairline appears once
 // scrolled. Phones: tabs move to a bottom bar (thumb reach); pages under it add bottom padding (pb-24+).
 export default function Navbar({ email }: { email?: string }) {
   const path = usePathname();
@@ -61,31 +67,31 @@ export default function Navbar({ email }: { email?: string }) {
   return (
     <>
       <header
-        className={`sticky top-0 z-1100 border-b transition-colors duration-200 ${
-          scrolled ? "border-line bg-surface/90 backdrop-blur" : "border-transparent bg-transparent"
-        }`}
+        className={`sticky top-0 z-(--z-sticky-nav) border-b bg-page transition-colors duration-(--dur-short) ${scrolled ? "border-line" : "border-transparent"}`}
       >
-        <nav aria-label="Main" className="flex h-16 w-full items-center gap-6 px-4 sm:px-6 lg:px-10">
+        {/* Edge-aligned bar: the wordmark and the three tabs on the left, theme and account on the right. */}
+        <nav aria-label="Main" className="container flex h-16 items-center gap-(--space-xl)">
           <Logo />
           <Tabs
-            className="hidden h-full flex-1 gap-1 sm:flex"
+            className="hidden h-full flex-1 gap-(--space-lg) sm:flex"
             item={(active) =>
-              `flex h-full items-center gap-2 border-b-2 px-3 text-[15px] font-medium transition ${
-                active ? "border-brand text-ink" : "border-transparent text-muted hover:text-ink"
+              `flex h-full items-center gap-1 border-b-2 text-base transition-colors ${
+                active ? "border-brand font-semibold text-ink" : "border-transparent text-muted hover:text-ink"
               }`
             }
           />
-          <div className="ml-auto flex items-center gap-1">
+          <div className="ml-auto flex items-center gap-(--space-2xs)">
             <ThemeToggle />
             {email !== undefined ? <UserMenu email={email} /> : <LoginLink className={buttonClass("secondary", { size: "sm" })} />}
           </div>
         </nav>
       </header>
 
-      <nav aria-label="Sections" className="fixed inset-x-0 bottom-0 z-1100 border-t border-line bg-surface/95 pb-[env(safe-area-inset-bottom)] backdrop-blur sm:hidden">
+      <nav aria-label="Sections" className="fixed inset-x-0 bottom-0 z-(--z-sticky-nav) border-t border-line bg-page pb-[env(safe-area-inset-bottom)] sm:hidden">
         <Tabs
+          icons
           className="flex"
-          item={(active) => `flex h-16 flex-col items-center justify-center gap-1 text-[13px] font-medium ${active ? "text-brand-ink" : "text-muted"}`}
+          item={(active) => `flex h-16 flex-col items-center justify-center gap-1 text-sm ${active ? "font-semibold text-ink" : "text-muted"}`}
         />
       </nav>
     </>

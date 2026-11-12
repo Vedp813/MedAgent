@@ -11,7 +11,7 @@
     "payAsLittleAs": 10,
     "supply": "per 30-day supply",
     "maxBenefit": null,
-    "maxBenefitNote": "BMS pages list different annual maximums ($2,000, $3,500 and $6,400) — check the current terms.",
+    "maxBenefitNote": "BMS pages list different annual maximums ($2,000, $3,500 and $6,400); check the current terms.",
     "url": "https://www.eliquis.bmscustomerconnect.com/commercially-insured-patients",
     "verified": true,
     "verifiedOn": "2026-10-22"

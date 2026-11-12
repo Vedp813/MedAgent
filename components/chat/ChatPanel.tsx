@@ -19,7 +19,7 @@ const fieldValue = (key: keyof EOBFields, v: string | number) =>
 function Attachment({ a }: { a: NonNullable<Message["attachment"]> }) {
   const found = a.fields ? (Object.entries(a.fields) as [keyof EOBFields, string | number | null][]).filter(([, v]) => v !== null) : [];
   return (
-    <div className="rise ml-8 space-y-2 rounded-[20px] bg-surface-2 p-4 text-sm">
+    <div className="rise ml-8 space-y-2 rounded-card bg-surface-2 p-4 text-sm">
       <p className="flex items-center gap-2 font-medium">
         <svg
           viewBox="0 0 24 24"
@@ -86,11 +86,11 @@ export default function ChatPanel({ suggestions, fill = false }: { suggestions: 
   }
 
   return (
-    <div className={`flex flex-col gap-4 rounded-[24px] bg-surface p-4 sm:p-6 ${fill ? "h-full" : ""}`}>
+    <div className={`flex flex-col gap-4 rounded-card border border-line bg-surface p-4 sm:p-6 ${fill ? "h-full" : ""}`}>
       <div className="flex shrink-0 items-start justify-between gap-3">
         <div>
-          <h2 className="font-display text-2xl leading-7 font-extrabold tracking-[-0.025em] text-ink">Ask MedAgent</h2>
-          <p className="mt-1 text-[13px] leading-5 text-muted">
+          <h2 className="text-(length:--text-title) text-ink">Ask MedAgent</h2>
+          <p className="mt-1 text-sm leading-5 text-muted">
             {/* Phones: one line, so the conversation keeps the room. */}
             <span className="sm:hidden">AI suggestions, can be wrong. Not advice.</span>
             <span className="hidden sm:inline">
@@ -117,7 +117,7 @@ export default function ChatPanel({ suggestions, fill = false }: { suggestions: 
           m.attachment ? (
             <Attachment key={i} a={m.attachment} />
           ) : m.role === "user" ? (
-            <p key={i} className="rise ml-10 w-fit max-w-[85%] justify-self-end rounded-[20px] rounded-br-md bg-brand-soft px-4 py-2.5 text-[15px] leading-6 wrap-break-word whitespace-pre-line text-ink sm:ml-auto">
+            <p key={i} className="rise ml-10 w-fit max-w-[85%] justify-self-end rounded-control bg-brand-soft px-4 py-2.5 text-[15px] leading-6 wrap-break-word whitespace-pre-line text-ink sm:ml-auto">
               {m.text}
             </p>
           ) : (
@@ -223,7 +223,7 @@ export default function ChatPanel({ suggestions, fill = false }: { suggestions: 
           maxLength={1000}
           placeholder="Ask a question…"
           enterKeyHint="send"
-          className="max-h-40 min-h-12 min-w-0 flex-1 resize-none rounded-[24px] border border-transparent bg-surface-2 px-5 py-3 text-base leading-6 text-ink outline-none placeholder:text-faint focus:border-brand"
+          className="max-h-40 min-h-12 min-w-0 flex-1 resize-none rounded-card border border-transparent bg-surface-2 px-5 py-3 text-base leading-6 text-ink placeholder:text-faint"
         />
         <button disabled={busy} className="flex h-12 items-center gap-2 rounded-full bg-brand px-5 font-semibold text-on-brand disabled:opacity-60">
           {busy && <Spinner />}

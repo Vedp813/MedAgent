@@ -9,7 +9,7 @@ const TONES = {
 
 export function Chip({ tone = "muted", icon, children, title }: { tone?: keyof typeof TONES; icon?: React.ReactNode; children: React.ReactNode; title?: string }) {
   return (
-    <span title={title} className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[13px] leading-[18px] font-medium ${TONES[tone]}`}>
+    <span title={title} className={`inline-flex items-center gap-1 whitespace-nowrap rounded-full px-2.5 py-0.5 text-[13px] leading-[18px] font-medium ${TONES[tone]}`}>
       {icon}
       {children}
     </span>

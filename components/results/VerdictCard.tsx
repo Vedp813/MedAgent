@@ -30,29 +30,40 @@ export default function VerdictCard({
   const repeats = v.shouldPay !== null && v.headline.startsWith("You should pay about");
 
   return (
-    <section aria-label="Your answer" className="rise relative overflow-hidden rounded-[16px] bg-surface p-5 shadow-glow sm:p-6">
-      <span aria-hidden className="absolute inset-y-0 left-0 w-1.5 bg-brand" />
-      {label && <p className="mb-3 text-sm font-medium text-muted">{example ? <Chip tone="brand">{label}</Chip> : label}</p>}
-
-      <p className="text-[15px] text-muted">
-        You paid <span className={`num text-xl font-semibold ${overcharged ? "text-coral line-through decoration-2" : "text-ink"}`}>{usd(paid)}</span>
-      </p>
-
-      {!repeats && <h2 className="mt-2 font-display text-2xl leading-8 font-bold text-ink sm:text-[28px]">{v.headline}</h2>}
-
-      {v.shouldPay !== null && (
-        <>
-          {repeats ? (
-            <h2 className="mt-3 text-[15px] font-normal text-muted">You should pay about</h2>
-          ) : (
-            <p className="mt-3 text-[15px] text-muted">You should pay about</p>
-          )}
-          <p className="num text-5xl leading-none font-semibold tracking-tight text-brand-ink sm:text-[56px]">
-            {example ? usd(v.shouldPay) : <CountUp value={v.shouldPay} />}
-          </p>
-        </>
+    // The corrected receipt (same object as the home page's sample): what you were charged, struck through when it's
+    // too high, over what you should pay, set large.
+    <section aria-label="Your answer" className="rise rounded-card border border-line bg-surface p-6 sm:p-8">
+      {label && (
+        <p className="flex flex-wrap justify-between gap-x-4 gap-y-1 border-b border-line pb-4 text-sm text-muted">
+          <span>{example ? "Sample check" : "Your check"}</span>
+          <span className="num">{label}</span>
+        </p>
       )}
-      <div className="mt-3 flex flex-wrap items-center gap-2">
+
+      <dl className="num divide-y divide-line">
+        <div className="flex items-baseline justify-between gap-6 py-4">
+          <dt>Charged at the counter</dt>
+          <dd className={`text-xl font-semibold ${overcharged ? "text-coral line-through decoration-2" : "text-ink"}`}>{usd(paid)}</dd>
+        </div>
+        {!repeats && (
+          <div className="py-4">
+            <dt className="sr-only">Verdict</dt>
+            <dd>
+              <h2 className="text-(length:--text-title) leading-tight text-ink">{v.headline}</h2>
+            </dd>
+          </div>
+        )}
+        {v.shouldPay !== null && (
+          <div className="space-y-3 py-5">
+            <dt>{repeats ? <h2 className="text-lg font-semibold text-ink">You should pay about</h2> : <span className="text-lg font-semibold">You should pay about</span>}</dt>
+            <dd className="font-display text-(length:--text-display-s) leading-none font-extrabold tracking-(--tracking-display) text-brand-ink">
+              {example ? usd(v.shouldPay) : <CountUp value={v.shouldPay} />}
+            </dd>
+          </div>
+        )}
+      </dl>
+
+      <div className="flex flex-wrap items-center gap-2">
         {source && <PriceChip source={source} />}
         {v.kind === "depends_on_deductible" && <PriceChip source="Plan data" />}
         {overcharged && (
@@ -62,9 +73,9 @@ export default function VerdictCard({
         )}
       </div>
 
-      <p className="mt-4 text-base leading-6 text-ink">{v.action}</p>
+      <p className="prose-serif mt-5 border-t border-line pt-4 text-lg leading-7 text-ink">{v.action}</p>
 
-      <div className="mt-5 flex flex-col gap-2">
+      <div className="mt-6 flex flex-col gap-2">
         {v.link && (
           <a href={v.link} target="_blank" rel="noopener noreferrer" className="press inline-flex h-12 items-center justify-center gap-2 rounded-full border border-line-strong px-5 font-semibold text-ink hover:bg-surface-2">
             Get the free copay card <ExternalLink size={18} aria-hidden />
@@ -76,15 +87,15 @@ export default function VerdictCard({
       </div>
 
       {fairPrice !== null && (
-        <p className="mt-4 flex flex-wrap items-center gap-2 text-sm text-muted">
-          Fair-price reference <span className="num font-medium text-ink">{usd(fairPrice)}</span>
+        <p className="mt-5 flex flex-wrap items-center gap-2 text-sm text-muted">
+          Fair-price reference <span className="num font-semibold text-ink">{usd(fairPrice)}</span>
           <PriceChip source="Fair-price reference" />
         </p>
       )}
-      <p className="mt-4 border-t border-line pt-3 text-[13px] leading-5 text-muted">
+      <p className="mt-4 border-t border-line pt-4 text-sm leading-5 text-muted">
         A suggestion based on the details you gave, not a fixed price. Your insurer and pharmacy decide what you pay, so
         confirm with them.{" "}
-        <Link href="/terms" className="font-medium text-brand-ink underline">
+        <Link href="/terms" className="font-semibold text-brand-ink underline">
           Terms
         </Link>
       </p>
@@ -94,12 +105,12 @@ export default function VerdictCard({
 
 export function VerdictSkeleton() {
   return (
-    <div role="status" aria-label="Checking your price" className="space-y-3 rounded-[16px] bg-surface p-6 shadow-glow">
-      <div className="skeleton h-5 w-40 rounded-[12px]" />
-      <div className="skeleton h-8 w-full rounded-[12px]" />
-      <div className="skeleton h-14 w-56 rounded-[12px]" />
-      <div className="skeleton h-4 w-full rounded-[12px]" />
-      <div className="skeleton h-12 w-full rounded-[12px]" />
+    <div role="status" aria-label="Checking your price" className="space-y-3 rounded-card border border-line bg-surface p-6 sm:p-8">
+      <div className="skeleton h-5 w-40 rounded-control" />
+      <div className="skeleton h-8 w-full rounded-control" />
+      <div className="skeleton h-14 w-56 rounded-control" />
+      <div className="skeleton h-4 w-full rounded-control" />
+      <div className="skeleton h-12 w-full rounded-control" />
     </div>
   );
 }

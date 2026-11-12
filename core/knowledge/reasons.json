@@ -7,7 +7,7 @@
     "tags": ["deductible", "full price", "insurance"],
     "templates": {
       "likely": "Your {deductibleTotal} deductible has {deductibleRemaining} left, so you pay the full negotiated price until it's met.",
-      "possible_unknown": "We don't know how much of your deductible you've met. Until it's met, you pay the full negotiated price — add it to your plan to check.",
+      "possible_unknown": "We don't know how much of your deductible you've met. Until it's met, you pay the full negotiated price. Add it to your plan to check.",
       "ruled_out_met": "Your {deductibleTotal} deductible is met, so it isn't raising this price.",
       "ruled_out_zero": "Your plan has no deductible.",
       "ruled_out_no_insurance": "You don't have insurance, so there's no deductible."
@@ -52,10 +52,10 @@
     "tags": ["prior authorization", "rejected claim", "approval"],
     "applies_when": { "planTypes": ["commercial", "medicare_d", "medicaid"] },
     "templates": {
-      "possible_charged_full": "Your deductible is met and your {tierLabel} cost is {tierCost}, but you were charged {quoted}. A rejected claim — often for prior authorization — would explain that.",
-      "possible_unknown": "If the plan rejected the claim for prior authorization, you'd be charged the full price. We can't see claim rejections — ask the pharmacist.",
+      "possible_charged_full": "Your deductible is met and your {tierLabel} cost is {tierCost}, but you were charged {quoted}. A rejected claim, often for prior authorization, would explain that.",
+      "possible_unknown": "If the plan rejected the claim for prior authorization, you'd be charged the full price. We can't see claim rejections, so ask the pharmacist.",
       "ruled_out_matches": "Your price matches your plan's {tierLabel} cost, so the claim went through.",
-      "ruled_out_matches_deductible": "Your deductible explains this price — you have {deductibleRemaining} left to pay — so a rejected claim isn't needed to explain it.",
+      "ruled_out_matches_deductible": "Your deductible explains this price (you have {deductibleRemaining} left to pay), so a rejected claim isn't needed to explain it.",
       "ruled_out_no_insurance": "Without insurance there's no prior authorization."
     },
     "script": "Was my insurance claim rejected? What's the rejection code? If it needs prior authorization, can you send the request to my doctor?"
@@ -72,7 +72,7 @@
       "possible_unknown": "Some plans make you try a cheaper drug before covering a brand like {drug}.",
       "ruled_out_generic": "Step therapy rarely applies to a generic like {drug}.",
       "ruled_out_matches": "Your price matches your plan's {tierLabel} cost, so the claim went through.",
-      "ruled_out_matches_deductible": "Your deductible explains this price — you have {deductibleRemaining} left to pay — so a rejected claim isn't needed to explain it.",
+      "ruled_out_matches_deductible": "Your deductible explains this price (you have {deductibleRemaining} left to pay), so a rejected claim isn't needed to explain it.",
       "ruled_out_no_insurance": "Without insurance there's no step therapy."
     },
     "script": "Did my plan reject this for step therapy? Which drug does it want me to try first?"
@@ -85,8 +85,8 @@
     "tags": ["copay card", "coupon", "savings", "cash price"],
     "templates": {
       "likely_card": "{program} lets commercially insured patients pay as little as {cardPrice} {cardSupply} for {brand}.",
-      "possible_card_unverified": "{brand} has a manufacturer savings program ({program}). We haven't verified its terms — check the official site.",
-      "possible_card_unknown_plan": "{program} can lower {brand}'s cost to as little as {cardPrice} {cardSupply}, but only with commercial insurance — add your plan type to check.",
+      "possible_card_unverified": "{brand} has a manufacturer savings program ({program}). We haven't verified its terms, so check the official site.",
+      "possible_card_unknown_plan": "{program} can lower {brand}'s cost to as little as {cardPrice} {cardSupply}, but only with commercial insurance. Add your plan type to check.",
       "likely_cheaper_price": "{priceLabel} lists this at {cheaperPrice}, less than the {quoted} you were charged.",
       "ruled_out_government": "Manufacturer copay cards can't be used with {planTypeLabel}.",
       "ruled_out_no_insurance_card": "{program} needs commercial insurance, so it can't lower the price without insurance.",
@@ -101,7 +101,7 @@
     "body": "Specialty drugs are very expensive medicines with their own tier, often charged as coinsurance (a percentage) and sometimes only at a specialty pharmacy. Why is my specialty drug so expensive?",
     "tags": ["specialty", "coinsurance", "specialty pharmacy"],
     "templates": {
-      "likely": "Pharmacies pay about {fairPrice} for this quantity of {drug} — specialty-drug territory, which often means coinsurance and a specialty pharmacy.",
+      "likely": "Pharmacies pay about {fairPrice} for this quantity of {drug}: specialty-drug territory, which often means coinsurance and a specialty pharmacy.",
       "likely_tier": "{drug} is on your plan's specialty tier ({tierCost}).",
       "ruled_out": "{drug} isn't priced like a specialty drug."
     },

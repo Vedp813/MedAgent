@@ -29,7 +29,7 @@ export async function Verdict({ check }: { check: CheckParams }) {
   if (r.kind === "notfound")
     return (
       <Notice tone="warning" action={<ButtonLink href={edit} variant="secondary" size="sm">Edit the drug name</ButtonLink>}>
-        We couldn&apos;t find &quot;{check.drug}&quot;. Check the spelling on your label — brand or generic both work.
+        We couldn&apos;t find &quot;{check.drug}&quot;. Check the spelling on your label. Brand or generic both work.
       </Notice>
     );
   if (r.kind === "nodata") return <Notice tone="info">There&apos;s no government price data for {r.lookup.genericName} yet, so we can&apos;t check this price.</Notice>;
@@ -45,12 +45,12 @@ export async function Verdict({ check }: { check: CheckParams }) {
         verdict={d.verdict}
         paid={check.quoted}
         fairPrice={product.estimatedCashPrice}
-        label={`${product.description} · ${check.qty}`}
+        label={`${product.description}, ${check.qty}`}
         cta={needsPlan ? { href: planHref, label: savedPlan ? "Update your plan" : "Add your plan" } : check.zip ? { href: "#pharmacies", label: "See pharmacies near you" } : { href: "#reasons", label: "See why" }}
       />
-      <p className="text-sm text-muted">
-        {plan?.planType ? `Using your plan: ${PLAN_TYPE_LABEL[plan.planType]}` : savedPlan ? "Using your plan (type not set)" : "No plan saved"} ·{" "}
-        <Link href={planHref} className="font-medium text-brand-ink underline">
+      <p className="flex flex-wrap items-center gap-x-3 text-sm text-muted">
+        <span>{plan?.planType ? `Using your plan: ${PLAN_TYPE_LABEL[plan.planType]}.` : savedPlan ? "Using your plan (type not set)." : "No plan saved."}</span>
+        <Link href={planHref} className="inline-flex h-11 items-center font-semibold text-brand-ink underline">
           {savedPlan ? "Edit plan" : "Add plan"}
         </Link>
       </p>
@@ -95,7 +95,7 @@ export async function Reasons({ check }: { check: CheckParams }) {
       ))}
 
       {ruledOut.length > 0 && (
-        <details className={`${card} group px-4`}>
+        <details className={`${card} group px-(--space-md) pb-(--space-2xs) open:pb-(--space-md)`}>
           <summary className="flex h-12 cursor-pointer list-none items-center justify-between text-[15px] font-medium text-ink [&::-webkit-details-marker]:hidden">
             Ruled out ({ruledOut.length})
             <span className="text-sm text-muted group-open:hidden">Show</span>
@@ -138,7 +138,7 @@ export async function Reasons({ check }: { check: CheckParams }) {
           <h3 className="font-semibold text-ink">What to say</h3>
           <ul className="space-y-3">
             {explain.scripts.map((s) => (
-              <li key={s.id} className="space-y-1.5 rounded-[12px] bg-surface-2 p-3">
+              <li key={s.id} className="space-y-1.5 rounded-control bg-surface-2 p-3">
                 <p className="text-[13px] font-medium text-faint">{s.title}</p>
                 <p className="text-[15px] leading-6 text-ink">“{s.body}”</p>
                 <CopyButton text={s.body} label="Copy" />
@@ -183,7 +183,7 @@ function StrengthPicker({ lookup, check }: { lookup: DrugLookup; check: CheckPar
           <li key={p.description} className="rise" style={{ "--i": i } as React.CSSProperties}>
             <Link
               href={checkHref("/results", { ...check, product: p.description })}
-              className={`${card} flex min-h-14 items-center justify-between gap-3 px-4 py-3 transition hover:border-brand hover:bg-surface-2`}
+              className={`${card} flex min-h-14 items-center justify-between gap-3 px-4 py-3 hover:border-brand hover:bg-surface-2`}
             >
               <span className="min-w-0">
                 <span className="block font-semibold wrap-break-word text-ink">{p.description}</span>

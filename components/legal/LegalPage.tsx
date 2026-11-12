@@ -8,13 +8,17 @@ export const LEGAL_UPDATED = "October 26, 2026";
 export default function LegalPage({ title, intro, children }: { title: string; intro: React.ReactNode; children: React.ReactNode }) {
   return (
     <>
-      <main className="mx-auto w-full max-w-3xl px-4 pt-6 pb-16 sm:px-6 sm:pt-10">
-        <header className="space-y-4 pb-4">
-          <p className="text-sm font-medium text-muted">Last updated {LEGAL_UPDATED}</p>
-          <h1 className={titleClass}>{title}</h1>
-          <div className="prose-serif text-lg leading-7 text-ink">{intro}</div>
-        </header>
-        <div className="legal mt-8 space-y-8">{children}</div>
+      <main className="container pt-(--space-2xl) pb-(--section-gap-s)">
+        <div className="max-w-3xl">
+          <header className="space-y-(--space-md) pb-(--space-md)">
+            <h1 className={titleClass}>{title}</h1>
+            <p className="text-sm text-muted">
+              Last updated <time>{LEGAL_UPDATED}</time>
+            </p>
+            <div className="prose-serif lead text-ink">{intro}</div>
+          </header>
+          <div className="legal mt-(--space-xl) space-y-(--space-xl)">{children}</div>
+        </div>
       </main>
     </>
   );
@@ -23,8 +27,8 @@ export default function LegalPage({ title, intro, children }: { title: string; i
 export function Section({ title, children }: { title: string; children: React.ReactNode }) {
   return (
     <section className="space-y-3">
-      <h2 className="font-display text-2xl leading-7 font-extrabold tracking-[-0.02em] text-ink">{title}</h2>
-      <div className="prose-serif space-y-3 text-[17px] leading-7 text-ink [&_a]:font-medium [&_a]:text-brand-ink [&_a]:underline [&_li]:ml-5 [&_li]:list-disc [&_strong]:font-semibold [&_strong]:text-ink [&_ul]:space-y-2">
+      <h2 className="text-(length:--text-title) text-ink">{title}</h2>
+      <div className="prose-serif space-y-3 text-base leading-7 text-ink [&_a]:font-semibold [&_a]:text-brand-ink [&_a]:underline [&_li]:ml-5 [&_li]:list-disc [&_strong]:font-semibold [&_strong]:text-ink [&_ul]:max-w-[65ch] [&_ul]:space-y-2 [&_p]:max-w-[65ch]">
         {children}
       </div>
     </section>

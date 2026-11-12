@@ -13,7 +13,7 @@ export default async function PlanPage({ searchParams }: PageProps<"/plan">) {
 
   return (
     <>
-      <main className="mx-auto w-full max-w-3xl space-y-12 px-4 pt-8 pb-28 sm:px-6 sm:pt-14">
+      <main className="container space-y-(--space-3xl) pt-(--space-2xl) pb-(--section-gap-s)">
         <PageTitle
           title="Your plan"
           lead={
@@ -24,23 +24,27 @@ export default async function PlanPage({ searchParams }: PageProps<"/plan">) {
           }
         />
 
-        <section className="space-y-3">
-          <div>
-            <h2 className="font-display text-[28px] leading-8 font-extrabold tracking-[-0.025em] text-ink">Your insurance</h2>
-            <p className="text-[15px] text-muted">From your insurance card: the plan, its deductible and your copays.</p>
+        <section aria-labelledby="insurance-title" className="grid gap-(--space-lg) border-t border-line pt-(--space-xl) lg:grid-cols-12 lg:gap-x-(--gap-columns)">
+          <div className="space-y-(--space-xs) lg:col-span-4">
+            <h2 id="insurance-title" className="text-(length:--text-title) text-ink">Your insurance</h2>
+            <p className="text-muted">From your insurance card: the plan, its deductible and your copays.</p>
           </div>
-          <PlanSetup initial={card} next={safeNext(next, "/#check")} />
+          <div className="lg:col-span-8">
+            <PlanSetup initial={card} next={safeNext(next, "/#check")} />
+          </div>
         </section>
 
         {card?.planType !== "none" && (
-          <section className="space-y-3">
-            <div>
-              <h2 className="font-display text-[28px] leading-8 font-extrabold tracking-[-0.025em] text-ink">Your EOBs</h2>
-              <p className="text-[15px] text-muted">
+          <section aria-labelledby="eobs-title" className="grid gap-(--space-lg) border-t border-line pt-(--space-xl) lg:grid-cols-12 lg:gap-x-(--gap-columns)">
+            <div className="space-y-(--space-xs) lg:col-span-4">
+              <h2 id="eobs-title" className="text-(length:--text-title) text-ink">Your EOBs</h2>
+              <p className="text-muted">
                 An Explanation of Benefits shows how much of your deductible you&apos;ve used this year. Each one is saved on its own; the newest is used.
               </p>
             </div>
-            <EobSection eobs={eobs} signedIn={user} />
+            <div className="lg:col-span-8">
+              <EobSection eobs={eobs} signedIn={user} />
+            </div>
           </section>
         )}
       </main>

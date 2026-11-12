@@ -1,0 +1,35 @@
+[
+ {
+  "mode": "redesign",
+  "depth": "full",
+  "scope": "site",
+  "shape": "Workbench",
+  "theme": "brand",
+  "axes": "light/grotesk-heavy/warm",
+  "hero": "Stage",
+  "nav": "edge-aligned bar, text tabs",
+  "footer": "colophon block",
+  "imagery": "product: live engine receipt + 3 captured app screenshots (light/dark)",
+  "photos": [],
+  "entry": "hero settle",
+  "fingerprint": "stage-form-steps-rows-showcase-rows-band",
+  "sections": [
+   "Hero (receipt)",
+   "Form (check)",
+   "Steps (how it works)",
+   "Rows (what we check)",
+   "Showcase (app screenshots)",
+   "Rows (questions)",
+   "Band (close)",
+   "Footer"
+  ],
+  "signature": "the corrected receipt, live on the real engine",
+  "waived": [
+   "47b",
+   "39b",
+   "72"
+  ],
+  "prompt": "MedAgent: why a prescription costs more than the copay; check the price, see why, find a pharmacy",
+  "date": "2026-11-12"
+ }
+]

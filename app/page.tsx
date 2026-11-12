@@ -3,8 +3,6 @@ import Image from "next/image";
 import HeroDemo from "@/components/home/HeroDemo";
 import HowItWorks from "@/components/home/HowItWorks";
 import ReasonSwitches from "@/components/home/ReasonSwitches";
-import { LogoMark } from "@/components/ui/Logo";
-import Reveal from "@/components/ui/Reveal";
 import { ButtonLink } from "@/components/ui/Button";
 import Field from "@/components/ui/Field";
 import Notice from "@/components/ui/Notice";
@@ -16,8 +14,8 @@ import { getSessionEmail } from "@/lib/supabase/server";
 
 const money = (n: number) => n.toLocaleString("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 0 });
 function planSummary(plan: Plan | null): string {
-  if (!plan) return "Not added — we can't see your deductible, so the answer will be less precise.";
-  if (plan.planType === "none") return "No insurance — we'll look for the cheapest way to pay cash.";
+  if (!plan) return "Not added: we can't see your deductible, so the answer will be less precise.";
+  if (plan.planType === "none") return "No insurance: we'll look for the cheapest way to pay cash.";
   const type = plan.planType ? PLAN_TYPE_LABEL[plan.planType] : "Insurance";
   const left = plan.deductibleTotal !== null && plan.deductibleMet !== null ? `${money(Math.max(0, plan.deductibleTotal - plan.deductibleMet))} of deductible left` : "deductible not known";
   return `${type} · ${left}`;
@@ -28,29 +26,21 @@ export default async function Home({ searchParams }: PageProps<"/">) {
   const value = (key: string) => (typeof prefill[key] === "string" ? prefill[key] : undefined);
 
   return (
-    <main className="pb-0">
-      {/* Hero (taste-skill "Fragment on a shaped stage"): the headline top-left; a flat brand stage cut with the
-          capsule's round end bleeds off the right and bottom, carrying the live sample check. */}
-      <section className="relative overflow-hidden lg:min-h-[calc(100svh-4rem)]">
-        <div className="relative z-10 px-4 pt-8 sm:px-6 lg:max-w-[46%] lg:pt-20 lg:pl-10">
-          <h1 className="font-display text-[10vw] leading-[0.95] font-extrabold tracking-[-0.035em] text-ink sm:text-[clamp(52px,5.2vw,80px)]">
-            <span className="block">Why $250,</span>
-            <span className="block">not $10?</span>
-          </h1>
-          <p className="prose-serif mt-6 max-w-[40ch] text-lg leading-7 text-ink">
-            MedAgent reads your insurance plan, explains the price the pharmacy asked for, and tells you what you should pay
-            and where to pay less.
-          </p>
-          <div className="mt-8 flex flex-wrap items-center gap-x-6 gap-y-3">
-            <ButtonLink href="#check">Check my price</ButtonLink>
-            <a href="/ask" className="press text-[15px] font-semibold text-brand-ink underline-offset-4 hover:underline">
-              or ask a question
-            </a>
+    <main>
+      {/* Hero, Stage posture: the promise on five columns, the corrected receipt (the live engine) on seven. */}
+      <section aria-labelledby="hero-title" className="flex items-center pt-(--space-lg) pb-(--space-2xl) lg:min-h-[calc(100svh-4rem)] lg:py-(--space-2xl)">
+        <div className="container grid items-center gap-(--space-lg) lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] lg:gap-(--space-2xl)">
+          <div className="rise space-y-(--space-md) lg:space-y-(--space-lg)">
+            <h1 id="hero-title" className="text-ink">Why $250, not $10?</h1>
+            <p className="prose-serif lead text-ink">MedAgent reads your plan, then tells you what to pay and where.</p>
+            <div className="flex flex-wrap items-center gap-x-(--space-lg) gap-y-(--space-sm) pt-(--space-xs)">
+              <ButtonLink href="#check">Check my price</ButtonLink>
+              <a href="/ask" className="press inline-flex h-11 items-center font-semibold text-brand-ink underline decoration-1 underline-offset-4">
+                or ask a question
+              </a>
+            </div>
           </div>
-        </div>
-
-        <div className="shutter mt-10 bg-brand px-4 pt-4 pb-10 rounded-tl-[72px] sm:px-6 lg:absolute lg:top-[40%] lg:right-0 lg:bottom-0 lg:left-[40%] lg:mt-0 lg:pt-14 lg:pb-14 lg:pl-14 lg:rounded-tl-[240px]">
-          <div className="lg:ml-16">
+          <div className="rise" style={{ "--i": 2 } as React.CSSProperties}>
             <HeroDemo />
           </div>
         </div>
@@ -58,25 +48,26 @@ export default async function Home({ searchParams }: PageProps<"/">) {
 
       {/* The check. GET form: works before JavaScript loads, and /results is a shareable URL. next/form prefetches
           /results/loading.tsx, so the button switches to the loading skeleton instantly. */}
-      <Reveal id="check" aria-labelledby="check-title" className="mx-auto grid max-w-[1600px] scroll-mt-20 gap-10 px-4 py-24 sm:px-6 md:grid-cols-[5fr_7fr] lg:px-10 lg:py-40">
-        <div data-reveal-item className="space-y-6">
-          <h2 id="check-title" className="font-display text-[clamp(2rem,1.3rem+3.2vw,4rem)] leading-[0.95] font-extrabold tracking-[-0.035em] text-ink">
-            Check your price
-          </h2>
-          <p className="prose-serif max-w-[40ch] text-lg leading-7 text-ink">
-            Everything is on your receipt, your prescription label and your insurance card. Add your plan first and the answer
-            knows your deductible.
-          </p>
-          <div className="flex flex-col gap-3 rounded-[20px] bg-surface-2 p-5">
-            <p className="text-[15px] font-semibold text-ink">Your plan</p>
-            <p className="text-[15px] text-muted">{planSummary(plan)}</p>
-            <ButtonLink href="/plan?next=/%23check" variant={plan ? "secondary" : "primary"} size="sm" className="self-start">
-              {plan ? "Edit plan" : "Add your plan"}
-            </ButtonLink>
+      <section id="check" aria-labelledby="check-title" className="scroll-mt-20 bg-surface-2 py-(--section-gap-s)">
+        <div data-reveal className="container grid gap-(--space-2xl) lg:grid-cols-12 lg:gap-x-(--gap-columns)">
+          <div className="space-y-(--space-lg) lg:col-span-5">
+            <h2 id="check-title" className="text-ink">
+              Check your price
+            </h2>
+            <p className="prose-serif lead text-ink">
+              Everything is on your receipt, your prescription label and your insurance card. Add your plan first and the answer
+              knows your deductible.
+            </p>
+            <div className="space-y-(--space-sm) border-t border-line pt-(--space-lg)">
+              <p className="font-semibold text-ink">Your plan</p>
+              <p className="text-muted">{planSummary(plan)}</p>
+              <ButtonLink href="/plan?next=/%23check" variant="secondary" size="sm">
+                {plan ? "Edit plan" : "Add your plan"}
+              </ButtonLink>
+            </div>
           </div>
-        </div>
 
-        <Form action="/results" data-reveal-item style={{ "--i": 1 } as React.CSSProperties} className={`${card} space-y-5 p-5 sm:p-7`}>
+          <Form action="/results" className={`${card} space-y-(--space-lg) p-(--space-lg) sm:p-(--space-xl) lg:col-span-7`}>
             {value("error") && <Notice tone="danger">Please check the drug name and prices and try again.</Notice>}
             {value("message") && <Notice tone="success">{value("message")}</Notice>}
 
@@ -91,7 +82,7 @@ export default async function Home({ searchParams }: PageProps<"/">) {
               helper="Brand or generic, as it's written on your label."
               defaultValue={value("drug")}
             />
-            <div className="grid gap-5 sm:grid-cols-2">
+            <div className="grid gap-(--space-lg) sm:grid-cols-2">
               <Field label="What you were charged" name="quoted" money required max={100000} placeholder="250.00" defaultValue={value("quoted")} />
               <Field
                 label="Quantity"
@@ -132,100 +123,134 @@ export default async function Home({ searchParams }: PageProps<"/">) {
             </SubmitButton>
             {email === undefined && <p className="text-center text-sm text-muted">Free. You&apos;ll be asked to log in to see your results.</p>}
           </Form>
-      </Reveal>
+        </div>
+      </section>
 
-      <Reveal aria-labelledby="how-title" className="mx-auto max-w-[1600px] px-4 pb-24 sm:px-6 lg:px-10 lg:pb-40">
-        <div className="grid gap-6 pb-12 lg:grid-cols-12">
-          <h2 id="how-title" data-reveal-item className="font-display text-[clamp(2rem,1.3rem+3.2vw,4rem)] leading-[0.95] font-extrabold tracking-[-0.035em] text-ink lg:col-span-5">
-            How it works
+      <section aria-labelledby="how-title" className="py-(--section-gap)">
+        <div className="container">
+          <div data-reveal className="grid gap-(--space-md) pb-(--space-2xl) lg:grid-cols-12 lg:gap-x-(--gap-columns)">
+            <h2 id="how-title" className="text-ink lg:col-span-5">
+              How it works
+            </h2>
+            <p className="prose-serif lead text-ink lg:col-span-6 lg:col-start-7 lg:self-end">
+              Four steps, about a minute. The rules are fixed and written down, so the same numbers always give the same answer.
+              No AI decides what you owe.
+            </p>
+          </div>
+          <HowItWorks />
+        </div>
+      </section>
+
+      {/* The launch video (made in the brag-output folders): a sample check, test data, every point made on screen so it works muted.
+          preload="none" + poster: nothing downloads until someone presses play. Re-render it when the receipt changes. */}
+      <section aria-labelledby="watch-title" className="pb-(--section-gap)">
+        <div data-reveal className="container grid gap-(--space-xl) lg:grid-cols-12 lg:gap-x-(--gap-columns)">
+          <div className="space-y-(--space-md) lg:col-span-4">
+            <h2 id="watch-title" className="text-ink">
+              See a check in 20 seconds
+            </h2>
+            <p className="prose-serif lead text-ink">A sample Medicare plan, from the bill at the counter to the pharmacy down the road.</p>
+          </div>
+          <figure data-slot="demo" data-kind="product" className="overflow-hidden rounded-card border border-line bg-surface lg:col-span-8">
+            <video
+              src="/home/demo.mp4"
+              poster="/home/demo-poster.webp"
+              width={1280}
+              height={720}
+              controls
+              muted
+              playsInline
+              preload="none"
+              aria-label="MedAgent in 20 seconds: a $250 charge corrected to about $102 as the deductible fills in, the eight rules it checks, and nearby pharmacies"
+              className="block aspect-video h-auto w-full"
+            />
+          </figure>
+        </div>
+      </section>
+
+      <section aria-labelledby="reasons-title" className="pb-(--section-gap-l)">
+        <div className="container">
+          <h2 id="reasons-title" className="pb-(--space-2xl) text-ink">
+            What we check
           </h2>
-          <p data-reveal-item style={{ "--i": 1 } as React.CSSProperties} className="prose-serif text-lg leading-7 text-ink lg:col-span-5 lg:col-start-7">
-            Four steps, about a minute. The rules are fixed and written down, so the same numbers always give the same answer.
-            No AI decides what you owe.
+          <ReasonSwitches />
+          <p className="prose-serif mt-(--space-lg) max-w-[60ch] text-base leading-7 text-ink">
+            Plus prior authorization, step therapy, specialty pricing and copay accumulators: eight rules in all, each marked
+            Likely, Possible or Ruled out for your numbers.
           </p>
         </div>
-        <HowItWorks />
-      </Reveal>
+      </section>
 
-      <Reveal aria-labelledby="reasons-title" className="mx-auto max-w-[1600px] px-4 pb-24 sm:px-6 lg:px-10 lg:pb-40">
-        <h2 id="reasons-title" data-reveal-item className="pb-10 font-display text-[clamp(2rem,1.3rem+3.2vw,4rem)] leading-[0.95] font-extrabold tracking-[-0.035em] text-ink">
-          What we check
-        </h2>
-        <ReasonSwitches />
-        <p className="prose-serif mt-8 max-w-[60ch] text-[17px] leading-7 text-ink">
-          Plus prior authorization, step therapy, specialty pricing and copay accumulators: eight rules in all, each marked
-          Likely, Possible or Ruled out for your numbers.
-        </p>
-      </Reveal>
+      {/* Real screenshots of the app (a sample check, test data). public/home/*.webp: re-shoot them when the results
+          page changes. */}
+      <section aria-labelledby="get-title" className="bg-surface-2 py-(--section-gap-s)">
+        <div data-reveal className="container grid gap-(--space-2xl) lg:grid-cols-12 lg:gap-x-(--gap-columns)">
+          <div className="space-y-(--space-lg) lg:col-span-4">
+            <h2 id="get-title" className="text-ink">
+              What you get back
+            </h2>
+            <p className="prose-serif lead text-ink">
+              One answer with its source, the reason in your own numbers, the words to say at the counter, and the pharmacies
+              around you.
+            </p>
+          </div>
+          <div className="grid items-start gap-(--gap-columns) sm:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] lg:col-span-8">
+            <Shot name="answer" w={824} h={1398} alt="The answer for a sample Lipitor check: charged $250 at the counter; if the deductible is met, about $10, with what to do next" crop="aspect-[824/1398]" />
+            <div className="grid gap-(--gap-columns)">
+              <Shot name="map" w={1396} h={806} alt="Pharmacies near the sample ZIP code on a map, the nearest 0.6 miles away" crop="aspect-[1396/806]" />
+              <Shot name="reason" w={824} h={444} alt="A reason card: brand instead of generic, marked Likely, with the words to say at the counter" crop="aspect-[824/444]" />
+            </div>
+          </div>
+        </div>
+      </section>
 
-      {/* Real screenshots of the app (a sample check, test data), each set inside the capsule. public/home/*.webp —
-          re-shoot them when the results page changes. */}
-      <Reveal aria-labelledby="get-title" className="mx-auto grid max-w-[1600px] gap-10 px-4 pb-24 sm:px-6 lg:grid-cols-12 lg:px-10 lg:pb-40">
-        <div data-reveal-item className="space-y-6 lg:col-span-4">
-          <h2 id="get-title" className="font-display text-[clamp(2rem,1.3rem+3.2vw,4rem)] leading-[0.95] font-extrabold tracking-[-0.035em] text-ink">
-            What you get back
+      <section aria-labelledby="faq-title" className="py-(--section-gap)">
+        <div className="container grid gap-(--space-xl) lg:grid-cols-12 lg:gap-x-(--gap-columns)">
+          <h2 id="faq-title" className="text-ink lg:sticky lg:top-24 lg:col-span-4 lg:self-start">
+            Questions
           </h2>
-          <p className="prose-serif max-w-[40ch] text-lg leading-7 text-ink">
-            One answer with its source, the reason in your own numbers, the words to say at the counter, and the pharmacies
-            around you.
-          </p>
-        </div>
-        <div className="grid gap-4 sm:grid-cols-[2fr_3fr] lg:col-span-8">
-          <Shot name="answer" w={794} h={1110} alt="The answer for a sample check: you paid $250, you should pay about $102, save $148" className="sm:row-span-2 px-8 pt-14 pb-0 [border-radius:999px_999px_40px_40px]" crop="aspect-[794/1000]" i={1} />
-          <Shot name="map" w={1556} h={896} alt="Pharmacies near the sample ZIP code on a map, the nearest 0.6 miles away" className="p-4 rounded-[999px]" crop="aspect-[1556/896] rounded-[999px]" i={2} />
-          <Shot name="reason" w={824} h={324} alt="A reason card: deductible not met yet, marked Likely, with $55 of the $615 deductible left" className="px-10 py-8 rounded-[999px]" crop="aspect-[824/324]" i={3} />
-        </div>
-      </Reveal>
-
-      <Reveal aria-labelledby="faq-title" className="mx-auto grid max-w-[1600px] gap-8 px-4 pb-24 sm:px-6 lg:grid-cols-12 lg:px-10 lg:pb-40">
-        <h2 id="faq-title" className="font-display text-[clamp(2rem,1.3rem+3.2vw,4rem)] leading-[0.95] font-extrabold tracking-[-0.035em] text-ink lg:sticky lg:top-24 lg:col-span-4 lg:self-start">
-          Questions
-        </h2>
-        <div className="space-y-2 lg:col-span-8">
-          {FAQ.map(([q, a], i) => (
-            <details key={q} name="faq" data-reveal-item style={{ "--i": i } as React.CSSProperties} className="faq group rounded-[20px] bg-surface-2 open:bg-brand open:text-on-brand">
-              <summary className="flex min-h-16 cursor-pointer list-none items-center justify-between gap-4 px-6 py-4 text-lg font-semibold [&::-webkit-details-marker]:hidden">
-                {q}
-                <span aria-hidden className="relative h-4 w-4 shrink-0">
-                  <span className="absolute top-1/2 left-0 h-[3px] w-4 -translate-y-1/2 rounded-full bg-current" />
-                  <span className="absolute top-1/2 left-0 h-[3px] w-4 -translate-y-1/2 rotate-90 rounded-full bg-current transition-transform duration-240 ease-[var(--ease-out)] group-open:rotate-0" />
-                </span>
-              </summary>
-              <div className="acc-panel">
-                <div>
-                  <p className="prose-serif max-w-[52ch] px-6 pb-6 text-[17px] leading-7">{a}</p>
+          <div data-reveal className="divide-y divide-line border-y border-line lg:col-span-8">
+            {FAQ.map(([q, a]) => (
+              <details key={q} name="faq" className="group">
+                <summary className="flex min-h-18 cursor-pointer list-none items-center justify-between gap-(--space-md) py-(--space-md) text-lg font-semibold text-ink [&::-webkit-details-marker]:hidden">
+                  {q}
+                  <span aria-hidden className="relative h-4 w-4 shrink-0 text-muted">
+                    <span className="absolute top-1/2 left-0 h-0.5 w-4 -translate-y-1/2 bg-current" />
+                    <span className="absolute top-1/2 left-0 h-0.5 w-4 -translate-y-1/2 rotate-90 bg-current transition-transform duration-(--dur-short) ease-out group-open:rotate-0 motion-reduce:transition-none" />
+                  </span>
+                </summary>
+                <div className="acc-panel">
+                  <div>
+                    <p className="prose-serif max-w-[60ch] pb-(--space-lg) text-base leading-7 text-ink">{a}</p>
+                  </div>
                 </div>
-              </div>
-            </details>
-          ))}
+              </details>
+            ))}
+          </div>
         </div>
-      </Reveal>
+      </section>
 
-      {/* taste-skill blueprint "One word is the button": the whole band is the link, its top corners the capsule's ends. */}
-      <a
-        href="#check"
-        className="group mx-4 flex lg:mx-10 min-h-[46svh] flex-col justify-between rounded-t-[72px] bg-brand p-6 text-on-brand transition-colors duration-0 hover:bg-ink hover:text-page focus-visible:bg-ink focus-visible:text-page sm:mx-6 sm:min-h-[60svh] sm:rounded-t-[200px] sm:p-10"
-      >
-        <span className="flex items-start justify-between gap-6">
-          <span className="max-w-[26ch] pt-6 pl-6 text-[17px] font-medium sm:pl-16 sm:text-xl">About a minute. Have your receipt and insurance card handy.</span>
-          <svg aria-hidden viewBox="0 0 48 48" className="mt-6 mr-4 h-8 w-8 shrink-0 transition-transform duration-240 ease-[var(--ease-out)] group-hover:translate-x-1 group-hover:-translate-y-1 sm:mt-16 sm:mr-20 sm:h-12 sm:w-12" fill="none" stroke="currentColor" strokeWidth="4">
-            <path d="M12 36 36 12M16 12h20v20" />
-          </svg>
-        </span>
-        <span className="flex items-end justify-between gap-4">
-          <span className="font-display text-[26vw] leading-[0.78] font-extrabold tracking-[-0.05em] sm:text-[24vw]">Check</span>
-          <LogoMark className="mb-[2vw] hidden h-[8vw] w-[8vw] sm:block" />
-        </span>
-      </a>
+      {/* The close is the job: the check again, on the ink. */}
+      <section aria-labelledby="close-title" className="bg-ink py-(--section-gap-s) text-page">
+        <div data-reveal className="container flex flex-col items-start gap-(--space-xl)">
+          <h2 id="close-title" className="max-w-[18ch] text-(length:--text-display-s) text-page">
+            About a minute. Have your receipt and insurance card handy.
+          </h2>
+          <ButtonLink href="#check" className="shrink-0">
+            Check my price
+          </ButtonLink>
+        </div>
+      </section>
     </main>
   );
 }
 
-// One screenshot in its capsule, with a light and a dark version (the theme toggle picks one).
-function Shot({ name, w, h, alt, className, crop, i }: { name: string; w: number; h: number; alt: string; className: string; crop: string; i: number }) {
+// One screenshot of the app, framed in a hairline at the card radius, with a light and a dark version (the theme
+// toggle picks one).
+function Shot({ name, w, h, alt, crop }: { name: string; w: number; h: number; alt: string; crop: string }) {
   return (
-    <figure data-reveal-item style={{ "--i": i } as React.CSSProperties} className={`overflow-hidden bg-brand-soft ${className}`}>
-      <div className={`overflow-hidden rounded-[16px] ${crop}`}>
+    <figure data-slot={name} data-kind="product" className="overflow-hidden rounded-card border border-line bg-surface">
+      <div className={`overflow-hidden ${crop}`}>
         {(["light", "dark"] as const).map((t) => (
           <Image key={t} src={`/home/${name}-${t}.webp`} width={w} height={h} alt={alt} sizes="(min-width: 1024px) 40vw, 100vw" className={`only-${t} h-full w-full object-cover object-top`} />
         ))}

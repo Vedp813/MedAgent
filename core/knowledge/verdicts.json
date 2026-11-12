@@ -12,7 +12,7 @@
     "action": "Your plan's {tierLabel} cost is {tierCost}. Ask the pharmacist why the claim didn't go through at that price."
   },
   "plan_cost_ok": {
-    "headline": "About {shouldPay} — your price looks right",
+    "headline": "About {shouldPay}: your price looks right",
     "action": "Your plan's {tierLabel} cost is {tierCost}, which matches what you were charged."
   },
   "preferred_pharmacy": {
@@ -37,7 +37,7 @@
   },
   "need_plan": {
     "headline": "Add your plan to see what you should pay",
-    "action": "Your deductible and copays decide this price. Scan your insurance card or enter them — it takes a minute."
+    "action": "Your deductible and copays decide this price. Scan your insurance card or enter them. It takes a minute."
   },
   "no_insurance_no_price": {
     "headline": "Ask for the cash price and compare",

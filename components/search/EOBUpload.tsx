@@ -66,17 +66,17 @@ export default function EOBUpload({ userId }: { userId: string }) {
   if (state.step === "review") {
     const missing = Object.values(state.fields).filter((v) => v === null).length;
     return (
-      <form action={save} className="space-y-4 rounded-xl border-[0.5px] border-gray-300 bg-white p-6">
+      <form action={save} className="space-y-4 rounded-xl border-[0.5px] border-line bg-white p-6">
         <div>
           <h2 className="font-medium">Check your plan details</h2>
-          <p className="text-sm text-gray-600">
-            {missing ? `We couldn't find ${missing} field${missing > 1 ? "s" : ""} — fill in what you know.` : "Everything was found. Correct anything that looks wrong."}
+          <p className="text-sm text-muted">
+            {missing ? `We couldn't find ${missing} field${missing > 1 ? "s" : ""}. Fill in what you know.` : "Everything was found. Correct anything that looks wrong."}
           </p>
         </div>
         <div className="grid gap-3 sm:grid-cols-2">
           {(Object.keys(LABELS) as (keyof EOBFields)[]).map((key) => (
             <label key={key} className="space-y-1 text-sm">
-              <span className="text-gray-600">{LABELS[key]}</span>
+              <span className="text-muted">{LABELS[key]}</span>
               <input
                 name={key}
                 type={TEXT_FIELDS.includes(key) ? "text" : "number"}
@@ -84,18 +84,18 @@ export default function EOBUpload({ userId }: { userId: string }) {
                 min={0}
                 defaultValue={state.fields[key] ?? ""}
                 placeholder="Not found"
-                className="h-11 w-full rounded-lg border-[0.5px] border-gray-300 px-3 text-base outline-none focus:border-brand"
+                className="h-11 w-full rounded-control border-[0.5px] border-line px-3 text-base"
               />
             </label>
           ))}
         </div>
-        {state.error && <p className="rounded-lg bg-danger-bg px-3 py-2 text-sm text-danger">{state.error}</p>}
-        {state.saved && <p className="rounded-lg bg-success-bg px-3 py-2 text-sm text-success">Saved.</p>}
+        {state.error && <p className="rounded-control bg-danger-bg px-3 py-2 text-sm text-danger">{state.error}</p>}
+        {state.saved && <p className="rounded-control bg-success-bg px-3 py-2 text-sm text-success">Saved.</p>}
         <div className="flex gap-2">
-          <SubmitButton pendingText="Saving…" className="h-11 rounded-lg bg-brand px-4 font-medium text-on-brand">
+          <SubmitButton pendingText="Saving…" className="h-11 rounded-control bg-brand px-4 font-medium text-on-brand">
             Save details
           </SubmitButton>
-          <button type="button" onClick={() => setState({ step: "idle" })} className="h-11 rounded-lg border-[0.5px] border-gray-300 px-4 font-medium">
+          <button type="button" onClick={() => setState({ step: "idle" })} className="h-11 rounded-control border-[0.5px] border-line px-4 font-medium">
             Upload another
           </button>
         </div>
@@ -109,16 +109,16 @@ export default function EOBUpload({ userId }: { userId: string }) {
         onDragOver={(e) => { e.preventDefault(); setDragging(true); }}
         onDragLeave={() => setDragging(false)}
         onDrop={(e) => { e.preventDefault(); setDragging(false); upload(e.dataTransfer.files[0]); }}
-        className={`flex cursor-pointer flex-col items-center gap-1 rounded-xl border-[0.5px] border-dashed bg-white p-8 text-center ${dragging ? "border-brand" : "border-gray-300"}`}
+        className={`flex cursor-pointer flex-col items-center gap-1 rounded-xl border-[0.5px] border-dashed bg-white p-8 text-center ${dragging ? "border-brand" : "border-line"}`}
       >
         <span className="flex items-center gap-2 font-medium">
           {state.step === "working" && <Spinner className="text-brand-ink" />}
           {state.step === "working" ? "Uploading and reading your EOB…" : "Upload your EOB (PDF)"}
         </span>
-        <span className="text-sm text-gray-600">Drag and drop, or click to choose. Use a sample EOB — not a real one yet.</span>
+        <span className="text-sm text-muted">Drag and drop, or click to choose. Use a sample EOB, not a real one yet.</span>
         <input type="file" accept="application/pdf" className="sr-only" disabled={state.step === "working"} onChange={(e) => upload(e.target.files?.[0])} />
       </label>
-      {state.error && <p className="rounded-lg bg-danger-bg px-3 py-2 text-sm text-danger">{state.error}</p>}
+      {state.error && <p className="rounded-control bg-danger-bg px-3 py-2 text-sm text-danger">{state.error}</p>}
     </div>
   );
 }

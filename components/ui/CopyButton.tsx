@@ -22,7 +22,7 @@ export default function CopyButton({ text, label = "Copy" }: { text: string; lab
       <button
         type="button"
         onClick={copy}
-        className="inline-flex h-11 items-center gap-2 rounded-[12px] border border-line-strong px-4 text-sm font-medium text-ink transition hover:bg-surface-2"
+        className="inline-flex h-11 items-center gap-2 rounded-control border border-line-strong px-4 text-sm font-medium text-ink transition-colors hover:bg-surface-2"
       >
         {copied ? <Check size={16} aria-hidden /> : <Copy size={16} aria-hidden />}
         {label}

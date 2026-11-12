@@ -1,0 +1,230 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>MedAgent brag</title>
+<link rel="stylesheet" href="fonts.css">
+<style>
+  :root {
+    --paper: oklch(97.5% 0.005 80);
+    --card: oklch(99.5% 0.003 80);
+    --well: oklch(94% 0.007 80);
+    --ink: oklch(20% 0.02 245);
+    --muted: oklch(45% 0.018 245);
+    --rule: oklch(88% 0.008 80);
+    --accent: oklch(71.5% 0.185 48);
+    --accent-ink: oklch(52% 0.15 45);
+    --coral: oklch(50% 0.19 22);
+    --amber: oklch(50% 0.11 75);
+    --sans: "Libre Franklin", system-ui, sans-serif;
+    --serif: "Source Serif 4", Georgia, serif;
+  }
+  * { box-sizing: border-box; margin: 0; }
+  html, body { width: 1920px; height: 1080px; overflow: hidden; background: var(--paper); color: var(--ink); font-family: var(--sans); -webkit-font-smoothing: antialiased; }
+  .scene { position: absolute; inset: 0; opacity: 0; }
+  .num { font-variant-numeric: tabular-nums; }
+  .display { font-weight: 800; letter-spacing: -0.03em; line-height: 1.02; }
+  .card { background: var(--card); border: 2px solid var(--rule); border-radius: 18px; }
+  .row { display: flex; justify-content: space-between; align-items: baseline; gap: 32px; border-top: 2px solid var(--rule); }
+  .chip { display: inline-flex; align-items: center; gap: 8px; border-radius: 999px; padding: 4px 16px; font-size: 22px; font-weight: 600; white-space: nowrap; }
+  .likely { background: color-mix(in oklab, var(--coral) 12%, transparent); color: var(--coral); }
+  .possible { background: color-mix(in oklab, oklch(84% 0.13 85) 30%, transparent); color: var(--amber); }
+  .ruled { background: var(--well); color: var(--muted); }
+  .dot { width: 10px; height: 10px; border-radius: 50%; background: currentColor; }
+
+  /* 1 */
+  #s1 .line { position: absolute; left: 180px; font-size: 128px; }
+  /* 2 */
+  #s2 .brand { position: absolute; left: 180px; top: 300px; display: flex; align-items: center; gap: 40px; }
+  #s2 .word { font-size: 150px; font-weight: 800; letter-spacing: -0.035em; }
+  #s2 .sent { position: absolute; left: 180px; top: 560px; width: 1300px; font-family: var(--serif); font-size: 64px; line-height: 1.3; }
+  /* 3 */
+  #s3 .left { position: absolute; left: 160px; top: 380px; width: 640px; }
+  #s3 .receipt { position: absolute; left: 880px; top: 150px; width: 880px; padding: 48px 56px; }
+  #s3 .cap { display: flex; justify-content: space-between; font-size: 26px; color: var(--muted); padding-bottom: 22px; }
+  #s3 .row { font-size: 32px; padding: 24px 0; }
+  #s3 .big { font-size: 136px; font-weight: 800; letter-spacing: -0.03em; line-height: 1; color: var(--accent-ink); }
+  #s3 .action { font-family: var(--serif); font-size: 28px; line-height: 1.4; border-top: 2px solid var(--rule); padding-top: 22px; }
+  #s3 .track { position: relative; height: 10px; border-radius: 999px; background: var(--rule); margin-top: 22px; }
+  #s3 .fill { position: absolute; inset: 0; border-radius: 999px; background: var(--accent); transform-origin: left; }
+  #s3 .thumb { position: absolute; top: 50%; width: 42px; height: 42px; margin: -21px 0 0 -21px; border-radius: 50%; background: var(--card); border: 3px solid var(--ink); }
+  #s3 .strike { position: absolute; left: -4px; right: -4px; top: 52%; height: 5px; background: var(--coral); transform-origin: left; }
+  /* 4 */
+  #s4 .left { position: absolute; left: 160px; top: 360px; width: 700px; }
+  #s4 .list { position: absolute; left: 940px; top: 130px; width: 820px; padding: 24px 48px; }
+  #s4 .row { font-size: 30px; padding: 22px 0; align-items: center; }
+  #s4 .row:first-child { border-top: 0; }
+  /* 5 */
+  #s5 .head { position: absolute; left: 160px; top: 110px; font-size: 96px; }
+  #s5 .frame { position: absolute; left: 160px; top: 270px; width: 1600px; height: 700px; overflow: hidden; border-radius: 18px; border: 2px solid var(--rule); }
+  #s5 .frame img { position: absolute; width: 1720px; height: 993px; left: -60px; top: -150px; transform-origin: 50% 55%; }
+  /* 6 */
+  #s6 .wrap { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 44px; }
+  #s6 .brand { display: flex; align-items: center; gap: 32px; }
+  #s6 .word { font-size: 120px; font-weight: 800; letter-spacing: -0.035em; }
+  #s6 .btn { background: var(--accent); color: var(--ink); font-size: 44px; font-weight: 600; padding: 26px 64px; border-radius: 999px; }
+  #s6 .url { font-size: 40px; font-weight: 600; }
+  #s6 .foot { font-family: var(--serif); font-size: 34px; color: var(--muted); }
+  .wordmark-accent { color: var(--accent-ink); }
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute">
+  <defs>
+    <symbol id="mark" viewBox="0 0 512 512">
+      <rect width="512" height="512" rx="112" fill="oklch(71.5% 0.185 48)"/>
+      <g transform="rotate(-45 256 256)">
+        <rect x="146" y="206" width="220" height="100" rx="50" fill="none" stroke-width="20" stroke="oklch(20% 0.02 245)"/>
+        <path d="M256 196H196a60 60 0 0 0 0 120H256z" fill="oklch(20% 0.02 245)"/>
+      </g>
+    </symbol>
+  </defs>
+</svg>
+
+<section class="scene" id="s1">
+  <p class="line display" id="l1" style="top:300px">Your card says <span class="num">$10</span>.</p>
+  <p class="line display" id="l2" style="top:480px">The pharmacy says <span class="num" style="color:var(--coral)">$250</span>.</p>
+</section>
+
+<section class="scene" id="s2">
+  <div class="brand"><svg id="s2mark" width="170" height="170"><use href="#mark"/></svg><span class="word" id="s2word">Med<span class="wordmark-accent">Agent</span></span></div>
+  <p class="sent" id="s2sent">reads your plan, then tells you what to pay and where.</p>
+</section>
+
+<section class="scene" id="s3">
+  <div class="left" id="s3left">
+    <p class="display" style="font-size:84px">Your answer, from your own plan.</p>
+  </div>
+  <div class="receipt card" id="s3card">
+    <div class="cap"><span>Sample check</span><span>Medicare Part D</span></div>
+    <div class="row s3r"><span>Eliquis 5 mg, 60 tablets</span><span style="color:var(--muted)">Preferred brand</span></div>
+    <div class="row s3r"><span>Charged at the counter</span><span class="num" style="position:relative;font-size:44px;font-weight:600" id="charged">$250<span class="strike" id="strike"></span></span></div>
+    <div class="row s3r" style="align-items:flex-end;padding:28px 0"><span style="font-size:36px;font-weight:600;white-space:nowrap">You should pay about</span><span class="big num" id="should">$250</span></div>
+    <p class="action s3r" id="action">You have $615 of your deductible left, so you pay the full price for now.</p>
+    <div class="s3r" style="margin-top:28px">
+      <div style="display:flex;justify-content:space-between;font-size:26px"><span style="font-weight:600">Deductible paid so far</span><span class="num" style="color:var(--muted)" id="paid">$0 of $615</span></div>
+      <div class="track"><div class="fill" id="fill"></div><div class="thumb" id="thumb"></div></div>
+    </div>
+  </div>
+</section>
+
+<section class="scene" id="s4">
+  <div class="left" id="s4left">
+    <p class="display" style="font-size:84px">Eight rules check every price.</p>
+    <p style="font-family:var(--serif);font-size:44px;margin-top:36px" id="s4sub">No AI decides what you owe.</p>
+  </div>
+  <div class="list card" id="s4list"></div>
+</section>
+
+<section class="scene" id="s5">
+  <p class="head display" id="s5head">And the pharmacies near you.</p>
+  <div class="frame" id="s5frame"><img src="map.webp" alt="" id="s5img"></div>
+</section>
+
+<section class="scene" id="s6">
+  <div class="wrap">
+    <div class="brand s6i"><svg width="140" height="140"><use href="#mark"/></svg><span class="word">Med<span class="wordmark-accent">Agent</span></span></div>
+    <span class="btn s6i" id="btn">Check my price</span>
+    <span class="url s6i">med-agent-21.vercel.app</span>
+    <span class="foot s6i">Free to use. A suggestion, not a quote.</span>
+  </div>
+</section>
+
+<script>
+// Every frame is a pure function of time: window.render(t) sets the whole scene for t seconds.
+const REASONS = [
+  ["Deductible not met yet", "likely", "Likely"],
+  ["Non-preferred or out-of-network pharmacy", "possible", "Possible"],
+  ["Needs prior authorization", "possible", "Possible"],
+  ["Step therapy required", "possible", "Possible"],
+  ["Brand instead of generic", "ruled", "Ruled out"],
+  ["Copay card or lower price not used", "ruled", "Ruled out"],
+  ["Specialty drug", "ruled", "Ruled out"],
+  ["Copay card not counting", "ruled", "Ruled out"],
+];
+const list = document.getElementById("s4list");
+list.innerHTML = REASONS.map(([t, c, l]) => `<div class="row s4r"><span>${t}</span><span class="chip ${c}"><span class="dot"></span>${l}</span></div>`).join("");
+
+const $ = (id) => document.getElementById(id);
+const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x));
+const prog = (t, a, b) => clamp((t - a) / (b - a));
+const outExpo = (x) => (x >= 1 ? 1 : 1 - Math.pow(2, -10 * x));
+const inOut = (x) => (x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2);
+const usd = (n) => "$" + Math.round(n).toLocaleString("en-US");
+// Same arithmetic the engine returns for this sample (checked at $0, $450, $560, $600, $615 paid).
+const shouldPay = (paid) => Math.min(250, 615 - paid + 47);
+const ACTIONS = [
+  [412, (p) => `You have ${usd(615 - p)} of your deductible left, so you pay the full price for now.`],
+  [9999, (p) => `Only ${usd(615 - p)} of your deductible is left, so after that your preferred brand cost of $47 copay applies.`],
+];
+
+// A block rises 24px and fades in over `d` seconds from `a`.
+function rise(el, t, a, d = 0.5, dist = 28) {
+  const k = outExpo(prog(t, a, a + d));
+  el.style.opacity = k;
+  el.style.transform = `translateY(${(1 - k) * dist}px)`;
+}
+// Scenes dip through the paper: out over 0.2s before the cut, in from the cut.
+const SCENES = [["s1", 0, 3.5], ["s2", 3.5, 7.0], ["s3", 7.0, 12.5], ["s4", 12.5, 16.0], ["s5", 16.0, 18.5], ["s6", 18.5, 21.01]];
+function sceneOpacity(t, a, b) {
+  if (t < a || t >= b) return 0;
+  const outK = b > 21 ? 1 : 1 - prog(t, b - 0.2, b);
+  return outK;
+}
+
+window.render = function (t) {
+  for (const [id, a, b] of SCENES) $(id).style.opacity = sceneOpacity(t, a, b);
+
+  // 1 Hook
+  rise($("l1"), t, 0.5, 0.55);
+  rise($("l2"), t, 1.5, 0.55);
+
+  // 2 Reveal
+  const mk = outExpo(prog(t, 3.5, 4.1));
+  $("s2mark").style.transform = `scale(${0.6 + 0.4 * mk})`;
+  $("s2mark").style.opacity = mk;
+  const wk = outExpo(prog(t, 3.75, 4.35));
+  $("s2word").style.opacity = wk;
+  $("s2word").style.transform = `translateX(${(1 - wk) * -40}px)`;
+  rise($("s2sent"), t, 4.5, 0.6);
+
+  // 3 Receipt
+  rise($("s3left"), t, 7.0, 0.6);
+  rise($("s3card"), t, 7.0, 0.7, 60);
+  document.querySelectorAll(".s3r").forEach((el, i) => rise(el, t, 7.25 + i * 0.12, 0.5, 16));
+  const slide = inOut(prog(t, 8.5, 10.5));
+  const paid = Math.round((slide * 560) / 5) * 5;
+  const pay = shouldPay(paid);
+  $("paid").textContent = `${usd(paid)} of $615`;
+  $("fill").style.transform = `scaleX(${paid / 615})`;
+  $("thumb").style.left = `${(paid / 615) * 100}%`;
+  $("should").textContent = usd(pay);
+  $("action").textContent = (paid < 412 ? ACTIONS[0][1] : ACTIONS[1][1])(paid);
+  const over = 250 - pay >= 1;
+  $("strike").style.transform = `scaleX(${over ? outExpo(prog(t, 9.6, 10.0)) : 0})`;
+  $("charged").style.color = over ? "var(--coral)" : "var(--ink)";
+  const land = prog(t, 10.5, 10.9);
+  $("should").style.transform = `scale(${1 + 0.06 * Math.sin(Math.PI * land)})`;
+  $("should").style.transformOrigin = "right bottom";
+
+  // 4 Eight rules
+  rise($("s4left").firstElementChild, t, 12.5, 0.6);
+  rise($("s4sub"), t, 13.0, 0.6);
+  rise($("s4list"), t, 12.5, 0.6, 40);
+  document.querySelectorAll(".s4r").forEach((el, i) => rise(el, t, 12.75 + i * 0.25, 0.4, 14));
+
+  // 5 Pharmacies
+  rise($("s5head"), t, 16.0, 0.55);
+  rise($("s5frame"), t, 16.1, 0.6, 40);
+  const z = prog(t, 16.0, 18.5);
+  $("s5img").style.transform = `scale(${1 + 0.08 * z})`;
+
+  // 6 Outro
+  document.querySelectorAll(".s6i").forEach((el, i) => rise(el, t, 18.5 + i * 0.25, 0.5));
+  const press = prog(t, 20.0, 20.25);
+  $("btn").style.scale = String(1 - 0.05 * Math.sin(Math.PI * press));
+};
+window.render(0);
+</script>
+</body>
+</html>

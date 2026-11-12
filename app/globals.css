@@ -1,44 +1,47 @@
+/* Hallmark · shape: Workbench · genre: editorial · theme: brand · redesign: full · job: try
+ * paper: oklch(97.5% 0.005 80) · accent: oklch(71.5% 0.185 48) · display: Libre Franklin · body: Libre Franklin · outlier: Source Serif 4 (reading prose) · hero: Stage (/) · nav: edge-aligned bar, text tabs beside the wordmark, phone tab bar · footer: colophon block · signature: the corrected receipt, live on the real engine · motion: hero settle, verdict count-up, CSS scroll reveals (view timelines), press and disclosure states
+ * axes: light/grotesk-heavy/warm · posture: restrained · contrast: pass · fold: pass · v2.0.0 */
+/* Hallmark · pre-emit critique: P4 H5 E4 S5 R4 V4 · weakest: E, the app screens inherit components written for the old system; swept each route after the home page */
+/* Hallmark · waive 47b · one frame per capture, real app screenshots inside · the results page is the product being explained */
+/* Hallmark · waive 39b · button.group on /plan and the pharmacy rows on /results, full-width list rows · each row is a plan choice or a pharmacy with its name, address and distance */
+/* Hallmark · dismissed 49 · "It's my insurance card" carries whitespace-nowrap on its button */
+/* Hallmark · waive 72 · details.rounded-card on /results, closed · the measured text is the hidden list of the closed "Ruled out" disclosure, which is padded when open */
+/* Hallmark · dropped $ACTION_ID_400c… $ACTION_ID_40cc… $ACTION_ID_4060…, #_R_hinelb_ · generated ids: Next hashes server-action ids per build (before = dev server, after = production build) and React useId moves with the tree; the login buttons keep formAction login, signup and loginWithGoogle */
+/* Hallmark · hero-review: fix · 3 findings · 2 resolved (the $102 clears the phone tab bar; receipt rows stack at 375), 1 for the owner (engine sentence wording in core/knowledge) */
+/* Hallmark · finish-review: subagent · fix · 7 findings · 6 resolved (dashes reworded in copy and core/knowledge, results column flows, Ask moved to the header, legal lists at 65ch, answer capture framed whole, close button under its head), 1 for the owner (generic heads "How it works", "Questions") */
+/* Hallmark · reworded 13 lines to drop em dashes · 19 names them; listed in the handoff */
+/* Hallmark · dismissed F1 · the straight quotes are the attribution attribute in PharmacyMap's source, not prose */
+/* Hallmark · reworded "MedAgent reads your insurance plan, explains the price the pharmacy asked for, and tells you what you should pay and where to pay less." to "MedAgent reads your plan, then tells you what to pay and where." · 58 holds the hero to one sentence of twelve words */
 @import "tailwindcss";
+@import "./tokens.css";
+@import "./base.css" layer(base);
 
-/* Design tokens (2026-10-27, taste-skill palette "Orange and black"): prescription-bottle orange as the brand on a
-   cool paper (light) or blue-black (dark) page, with blue-black ink. Orange carries the motif, the action and the
-   big fields; text on orange is always the blue-black (white fails). Each token is light-dark(<light>, <dark>); the
-   OS decides unless the navbar toggle sets html[data-theme] (cookie). Contrast checked: every pair ≥ 4.5:1. */
+/* The project's own colour names, pointed at the Hallmark tokens (tokens.css). Light and dark come from light-dark()
+   in the tokens; the OS decides unless the navbar toggle sets html[data-theme] (cookie). Contrast checked for every
+   pair in both themes: text 4.5:1 or better, field edges and focus rings 3:1 or better. */
 :root {
   color-scheme: light dark;
-  --bg: light-dark(#f4f5f7, #070d12);
-  --surface: light-dark(#ffffff, #0f171e);
-  --surface-2: light-dark(#eceef1, #17212a);
-  --border: light-dark(rgba(5, 15, 22, 0.1), rgba(255, 255, 255, 0.08));
-  --border-strong: light-dark(rgba(5, 15, 22, 0.2), rgba(255, 255, 255, 0.16));
-  --text: light-dark(#050f16, #f2f4f6);
-  --text-muted: light-dark(#475162, #a2acb8);
-  --text-faint: light-dark(#5a6372, #8b95a1);
-  --brand: #ff7a1f; /* fills: buttons, the hero stage, the CTA band, the logo */
-  --brand-ink: light-dark(#b34700, #ff9a52); /* orange as text: darker on light pages */
-  --brand-soft: light-dark(rgba(255, 122, 31, 0.14), rgba(255, 122, 31, 0.16));
-  --on-brand: #050f16; /* text on orange */
-  --coral: light-dark(#c41e3a, #ff6b81); /* overcharge / danger: crimson, kept apart from the orange */
-  --coral-soft: light-dark(rgba(196, 30, 58, 0.1), rgba(255, 107, 129, 0.14));
-  --on-coral: light-dark(#ffffff, #050f16); /* text on a crimson fill: 5.8:1 / 7.9:1 */
-  --amber: light-dark(#8a5a00, #f5c451);
-  --amber-soft: light-dark(rgba(245, 196, 81, 0.22), rgba(245, 196, 81, 0.12));
-  /* No shadows on things at rest (taste-skill house rule): surfaces separate by a tone step plus a hairline here.
-     Real shadows only on what floats (menus, the chat drawer) — --float. */
-  --glow: 0 0 0 1px var(--border);
-  --float: 0 12px 32px light-dark(rgba(16, 24, 40, 0.14), rgba(0, 0, 0, 0.5));
-
-  /* Motion tokens (taste-skill references/motion.md + Emil Kowalski's curves). Transform/opacity/clip-path only. */
-  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
-  --ease-expo: cubic-bezier(0.16, 1, 0.3, 1);
-  --ease-in-out: cubic-bezier(0.76, 0, 0.24, 1);
-  --ease-soft: cubic-bezier(0.33, 1, 0.68, 1);
-  --t-press: 140ms;
-  --t-hover: 180ms;
-  --t-ui: 240ms;
-  --t-reveal: 800ms;
-  --t-open: 1100ms;
-  --stagger-item: 70ms;
+  --tracking-display: -0.03em;
+  --bg: var(--color-paper);
+  --surface: var(--color-paper-2);
+  --surface-2: var(--color-paper-3);
+  --border: var(--color-rule);
+  --border-strong: var(--color-field);
+  --text: var(--color-ink);
+  --text-muted: var(--color-muted);
+  --text-faint: var(--color-faint);
+  --brand: var(--color-accent);
+  --brand-ink: var(--color-accent-ink);
+  --brand-soft: color-mix(in oklab, var(--color-accent) 14%, transparent);
+  --on-brand: var(--color-on-accent);
+  --coral: var(--color-coral);
+  --coral-soft: color-mix(in oklab, var(--color-coral) 12%, transparent);
+  --on-coral: var(--color-on-coral);
+  --amber: var(--color-amber);
+  --amber-soft: color-mix(in oklab, var(--color-amber) 16%, transparent);
+  /* One shadow, only on what floats (menus, the chat drawer); surfaces at rest part by a tone step or a hairline. */
+  --glow: 0 0 0 1px var(--color-rule);
+  --float: 0 12px 32px light-dark(oklch(20% 0.02 245 / 0.14), oklch(5% 0.01 245 / 0.5));
 }
 :root[data-theme="light"] {
   color-scheme: light;
@@ -48,31 +51,27 @@
 }
 
 @theme inline {
-  --font-sans: var(--font-franklin);
-  --font-display: var(--font-franklin);
-  --font-serif: var(--font-serif);
+  --font-sans: var(--font-body);
+  --font-serif: var(--font-outlier);
 
   --color-page: var(--bg);
   --color-surface: var(--surface);
   --color-surface-2: var(--surface-2);
   --color-line: var(--border);
   --color-line-strong: var(--border-strong);
-  --color-ink: var(--text);
-  --color-muted: var(--text-muted);
-  --color-faint: var(--text-faint);
   --color-brand: var(--brand);
   --color-brand-ink: var(--brand-ink);
   --color-brand-soft: var(--brand-soft);
   --color-on-brand: var(--on-brand);
-  --color-coral: var(--coral);
   --color-coral-soft: var(--coral-soft);
-  --color-on-coral: var(--on-coral);
-  --color-amber: var(--amber);
   --color-amber-soft: var(--amber-soft);
 
-  /* ponytail: the pages not redesigned yet (chat, plan, account, login) still use Tailwind's white/gray and the old
-     success/warning/danger names. Pointing them at the tokens keeps those pages readable in both themes until they
-     move to the components in components/ui. Delete this block once nothing uses these names. */
+  /* Three weights in running use (400, 600, 800): the in-between steps fold into them. */
+  --font-weight-medium: 600;
+  --font-weight-bold: 800;
+
+  /* ponytail: older screens still use Tailwind's white/gray and the old success/warning/danger names. They point at
+     the tokens so every screen follows the system; delete this block once nothing uses these names. */
   --color-white: var(--surface);
   --color-gray-50: var(--surface-2);
   --color-gray-100: var(--surface-2);
@@ -92,95 +91,71 @@
 
   --shadow-glow: var(--glow);
   --shadow-float: var(--float);
-  --radius-card: 16px;
-  --radius-control: 12px;
 }
 
-body {
-  background: var(--bg);
-  color: var(--text);
+/* Three weights in running use: bold text in prose sits at 600, not the browser's 700. */
+strong,
+b {
+  font-weight: 600;
 }
 
-/* Prices line up in lists. */
-.num {
-  font-variant-numeric: tabular-nums;
+/* Reading text (home prose, page leads, legal, chat answers): the serif. */
+.prose-serif {
+  font-family: var(--font-outlier);
 }
 
-:focus-visible {
-  outline: 2px solid var(--brand);
-  outline-offset: 2px;
+/* Press feedback on everything pressable: scale 0.97 on :active, at micro speed. */
+button:not(:disabled),
+.press {
+  transition-property: transform, background-color, border-color, color, opacity;
+  transition-duration: var(--dur-micro), var(--dur-short), var(--dur-short), var(--dur-short), var(--dur-short);
+  transition-timing-function: var(--ease-out);
+}
+button:not(:disabled):active,
+.press:active {
+  transform: scale(0.97);
+}
+button:disabled {
+  cursor: not-allowed;
 }
 
-/* Cards fade and rise on load; stagger with style={{ "--i": n }} (40ms each). */
+/* The hero settles in (an 8px rise from visible); app cards stagger by --i, 40ms each. */
 @keyframes rise {
   from {
     opacity: 0;
     transform: translateY(8px);
   }
 }
-.rise {
-  animation: rise var(--t-ui) var(--ease-out) both;
-  animation-delay: calc(var(--i, 0) * 40ms);
-}
-
-/* Press feedback on everything pressable (Emil: scale 0.97 on :active, 140ms, strong ease-out). */
-button:not(:disabled),
-.press {
-  transition-property: transform, background-color, border-color, color, opacity;
-  transition-duration: var(--t-press), var(--t-hover), var(--t-hover), var(--t-hover), var(--t-hover);
-  transition-timing-function: var(--ease-out), ease, ease, ease, ease;
-}
-button:not(:disabled):active,
-.press:active {
-  transform: scale(0.97);
-}
-
-/* Reveal on scroll, once (components/ui/Reveal.tsx). Only a section Reveal set to data-rv="wait" is hidden, so
-   content it never reached stays visible. Children with data-reveal-item stagger 70ms (--i). */
 @media (prefers-reduced-motion: no-preference) {
-  [data-rv="wait"],
-  [data-rv="wait"] [data-reveal-item] {
+  .rise {
+    animation: rise var(--dur-long) var(--ease-out) both;
+    animation-delay: calc(var(--i, 0) * 40ms);
+  }
+}
+
+/* Scroll reveals, CSS only: each child of a [data-reveal] block rises in as it scrolls into view (a view timeline,
+   no script). Content is visible wherever view timelines aren't supported, with reduced motion, and without script. */
+@keyframes reveal {
+  from {
     opacity: 0;
     transform: translateY(24px);
   }
-  [data-rv="in"],
-  [data-rv="in"] [data-reveal-item] {
-    transition:
-      opacity 700ms var(--ease-out),
-      transform 900ms var(--ease-expo);
-    transition-delay: calc(var(--i, 0) * var(--stagger-item));
+}
+@supports (animation-timeline: view()) {
+  @media (prefers-reduced-motion: no-preference) {
+    [data-reveal] > * {
+      animation: reveal linear both;
+      animation-timeline: view();
+      animation-range: entry 5% cover 25%;
+    }
   }
 }
 
-/* The one loud moment (taste-skill "Shutter image"): the hero stage opens upward from its bottom edge on load
-   while the fragment inside settles from 1.06 scale. Plays once per page load. */
-@media (prefers-reduced-motion: no-preference) {
-  .shutter {
-    animation: shutter var(--t-open) var(--ease-in-out) 120ms both;
-  }
-  .shutter > * {
-    animation: settle 1500ms var(--ease-soft) 120ms both;
-  }
-}
-@keyframes shutter {
-  from {
-    clip-path: inset(100% 0 0 0);
-  }
-  to {
-    clip-path: inset(0 0 0 0);
-  }
-}
-@keyframes settle {
-  from {
-    transform: scale(1.06);
-  }
-}
-
-/* Accordion that opens to its real height without measuring (grid rows 0fr → 1fr). */
+/* Disclosure that opens to its real height without measuring (grid rows 0fr to 1fr). */
 .acc-panel {
   display: grid;
   grid-template-rows: 0fr;
-  transition: grid-template-rows 320ms var(--ease-out);
+  transition: grid-template-rows var(--dur-long) var(--ease-out);
 }
 .acc-panel > div {
   overflow: hidden;
@@ -190,35 +165,35 @@ details[open] > .acc-panel,
   grid-template-rows: 1fr;
 }
 
-/* Range slider in the motif: a capsule thumb on a capsule track, filled flat up to the value (--p set inline). */
+/* The receipt's slider: a hairline track filled up to the value (--p set inline), a round thumb. */
 .capsule-range {
   appearance: none;
-  height: 12px;
-  border-radius: 999px;
-  background: linear-gradient(to right, var(--brand) var(--p, 50%), var(--surface-2) var(--p, 50%)); /* taste-skill-ignore: hard-stop progress fill, flat */
+  height: 6px;
+  border-radius: var(--radius-pill);
+  background: linear-gradient(to right, var(--color-accent) var(--p, 50%), var(--color-rule) var(--p, 50%));
   cursor: pointer;
 }
 .capsule-range::-webkit-slider-thumb {
   appearance: none;
-  width: 44px;
+  width: 28px;
   height: 28px;
-  border-radius: 999px;
-  background: var(--surface);
-  border: 3px solid var(--brand);
-  transition: transform var(--t-press) var(--ease-out);
-}
-.capsule-range::-moz-range-thumb {
-  width: 38px;
-  height: 22px;
-  border-radius: 999px;
-  background: var(--surface);
-  border: 3px solid var(--brand);
+  border-radius: var(--radius-pill);
+  background: var(--color-paper-2);
+  border: 2px solid var(--color-ink);
+  transition: transform var(--dur-micro) var(--ease-out);
 }
 .capsule-range:active::-webkit-slider-thumb {
   transform: scale(0.94);
 }
+.capsule-range::-moz-range-thumb {
+  width: 24px;
+  height: 24px;
+  border-radius: var(--radius-pill);
+  background: var(--color-paper-2);
+  border: 2px solid var(--color-ink);
+}
 
-/* Pictures with a light and a dark version (real app screenshots on the home page): follow the theme toggle. */
+/* Pictures with a light and a dark version (the home page's app screenshots): follow the theme. */
 .only-dark {
   display: none;
 }
@@ -237,30 +212,22 @@ details[open] > .acc-panel,
   }
 }
 
-/* Reading text (home prose, legal): the serif, in full ink. */
-.prose-serif {
-  font-family: var(--font-serif);
-}
-
+/* Loading placeholder: a flat surface in the shape of what's coming, breathing while it waits (a loader may loop). */
 @keyframes breathe {
   to {
     opacity: 0.55;
   }
 }
-/* Loading placeholder: a flat surface that breathes (no gradient sweep). */
 .skeleton {
-  background: var(--surface-2);
-  animation: breathe 1.2s ease-in-out infinite alternate;
+  background: var(--color-paper-3);
 }
-
-@media (prefers-reduced-motion: reduce) {
-  .rise,
+@media (prefers-reduced-motion: no-preference) {
   .skeleton {
-    animation: none;
+    animation: breathe 1.2s var(--ease-in-out) infinite alternate;
   }
 }
 
-/* Map: OSM tiles are busy and colorful; gray them out (inverted in dark) so the brand-colored pins carry the map. */
+/* Map: OSM tiles are busy and colourful; grey them out (inverted in dark) so the pins carry the map. */
 .leaflet-tile-pane {
   filter: grayscale(1) brightness(1.03) contrast(0.88);
 }
@@ -272,51 +239,49 @@ details[open] > .acc-panel,
     filter: invert(1) grayscale(1) brightness(0.78) contrast(0.92);
   }
 }
-
-/* Map controls in the app's colors. */
 .leaflet-bar a,
 .leaflet-bar a:hover {
-  background: var(--surface);
-  color: var(--text);
-  border-color: var(--border);
+  background: var(--color-paper-2);
+  color: var(--color-ink);
+  border-color: var(--color-rule);
 }
 .leaflet-bar {
-  border: 1px solid var(--border-strong) !important; /* taste-skill-ignore: map control over the map */
-  border-radius: 10px !important;
+  border: 1px solid var(--color-field) !important; /* over Leaflet's own control styles */
+  border-radius: var(--radius-control) !important;
   overflow: hidden;
 }
-.leaflet-container .leaflet-control-attribution {
-  background: color-mix(in srgb, var(--surface) 85%, transparent);
-  color: var(--text-muted);
+.leaflet-container .leaflet-control-attribution.leaflet-control {
+  background: var(--color-paper-2); /* over Leaflet's translucent white, which loads after this sheet */
+  color: var(--color-muted);
 }
-.leaflet-control-attribution a {
-  color: var(--brand-ink);
+.leaflet-container .leaflet-control-attribution a {
+  color: var(--color-accent-ink); /* over Leaflet's own link colour, which loads after this sheet */
 }
 .leaflet-container {
-  background: var(--surface-2);
-  font-family: var(--font-inter);
+  background: var(--color-paper-3);
+  font-family: var(--font-body);
 }
 
-/* Map pins: a label ("0.6 mi"), not a dot. Teal = nearest, outlined = selected. */
+/* Map pins: a distance label ("0.6 mi"), not a dot; the nearest in the accent, the selected one outlined. */
 .pin {
   position: absolute;
   transform: translate(-50%, -100%);
   white-space: nowrap;
-  border-radius: 999px;
-  padding: 3px 9px;
-  font: 600 12px/18px var(--font-inter);
+  border-radius: var(--radius-pill);
+  padding: var(--space-2xs) var(--space-xs);
+  font: 600 var(--text-xs) / 1.2 var(--font-body);
   font-variant-numeric: tabular-nums;
-  background: var(--surface);
-  color: var(--text);
-  box-shadow: var(--glow); /* taste-skill-ignore: map pin floats over the map */
+  background: var(--color-paper-2);
+  color: var(--color-ink);
+  box-shadow: 0 0 0 1px var(--color-field);
   cursor: pointer;
 }
 .pin-best {
-  background: var(--brand);
-  color: var(--on-brand);
+  background: var(--color-accent);
+  color: var(--color-on-accent);
 }
 .pin-selected {
-  outline: 2px solid var(--brand);
+  outline: 2px solid var(--color-focus);
   outline-offset: 2px;
 }
 .pin-dot {
@@ -324,10 +289,10 @@ details[open] > .acc-panel,
   height: 14px;
   padding: 0;
   transform: translate(-50%, -50%);
-  background: var(--brand);
-  border: 2px solid var(--surface);
+  background: var(--color-accent);
+  border: 2px solid var(--color-paper-2);
 }
 .pin-you {
-  background: var(--text);
-  color: var(--bg);
+  background: var(--color-ink);
+  color: var(--color-paper);
 }

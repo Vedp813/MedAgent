@@ -10,7 +10,7 @@ type Point = { lat: number; lng: number };
 type Props = { origin: Point; pharmacies: Pharmacy[]; nearestId?: string | null; selectedId: string | null; onSelect: (id: string) => void };
 
 const miles = (km: number) => `${(km * 0.621371).toFixed(1)} mi`;
-const LABELED = 5; // pharmacies sorted nearest first
+const LABELED = 1; // only the nearest carries its distance; labels on the rest overlap in dense areas (the list has them all)
 
 // Label pins ("0.6 mi"), not dots — styled by .pin classes in globals.css (classes, not inline styles: CSP).
 // ponytail: the label is distance; it becomes the price once per-pharmacy prices exist (GoodRx).

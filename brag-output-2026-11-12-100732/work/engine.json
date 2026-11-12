@@ -1,0 +1,284 @@
+{
+ "0": {
+  "shouldPay": 250,
+  "headline": "$250 fits your deductible stage",
+  "action": "You have $615 of your deductible left, so you pay the full price for now. Ask whether a generic or a 90-day supply costs less.",
+  "reasons": [
+   [
+    "DEDUCTIBLE_NOT_MET",
+    "Likely",
+    "Deductible not met yet"
+   ],
+   [
+    "WRONG_NETWORK",
+    "Possible",
+    "Non-preferred or out-of-network pharmacy"
+   ],
+   [
+    "DAW_CODE",
+    "Ruled out",
+    "Brand instead of generic"
+   ],
+   [
+    "PRIOR_AUTH",
+    "Ruled out",
+    "Needs prior authorization"
+   ],
+   [
+    "STEP_THERAPY",
+    "Ruled out",
+    "Step therapy required"
+   ],
+   [
+    "NO_COUPON",
+    "Ruled out",
+    "Copay card or lower price not used"
+   ],
+   [
+    "SPECIALTY_RX",
+    "Ruled out",
+    "Specialty drug"
+   ],
+   [
+    "ACCUMULATOR_ADJUSTER",
+    "Ruled out",
+    "Copay card not counting"
+   ]
+  ]
+ },
+ "300": {
+  "shouldPay": 250,
+  "headline": "$250 fits your deductible stage",
+  "action": "You have $315 of your deductible left, so you pay the full price for now. Ask whether a generic or a 90-day supply costs less.",
+  "reasons": [
+   [
+    "DEDUCTIBLE_NOT_MET",
+    "Likely",
+    "Deductible not met yet"
+   ],
+   [
+    "WRONG_NETWORK",
+    "Possible",
+    "Non-preferred or out-of-network pharmacy"
+   ],
+   [
+    "DAW_CODE",
+    "Ruled out",
+    "Brand instead of generic"
+   ],
+   [
+    "PRIOR_AUTH",
+    "Ruled out",
+    "Needs prior authorization"
+   ],
+   [
+    "STEP_THERAPY",
+    "Ruled out",
+    "Step therapy required"
+   ],
+   [
+    "NO_COUPON",
+    "Ruled out",
+    "Copay card or lower price not used"
+   ],
+   [
+    "SPECIALTY_RX",
+    "Ruled out",
+    "Specialty drug"
+   ],
+   [
+    "ACCUMULATOR_ADJUSTER",
+    "Ruled out",
+    "Copay card not counting"
+   ]
+  ]
+ },
+ "450": {
+  "shouldPay": 212,
+  "headline": "You should pay about $212",
+  "action": "Only $165 of your deductible is left, so after that your preferred brand cost of $47 copay applies. Ask the pharmacist to recheck the claim.",
+  "reasons": [
+   [
+    "DEDUCTIBLE_NOT_MET",
+    "Likely",
+    "Deductible not met yet"
+   ],
+   [
+    "WRONG_NETWORK",
+    "Possible",
+    "Non-preferred or out-of-network pharmacy"
+   ],
+   [
+    "PRIOR_AUTH",
+    "Possible",
+    "Needs prior authorization"
+   ],
+   [
+    "STEP_THERAPY",
+    "Possible",
+    "Step therapy required"
+   ],
+   [
+    "DAW_CODE",
+    "Ruled out",
+    "Brand instead of generic"
+   ],
+   [
+    "NO_COUPON",
+    "Ruled out",
+    "Copay card or lower price not used"
+   ],
+   [
+    "SPECIALTY_RX",
+    "Ruled out",
+    "Specialty drug"
+   ],
+   [
+    "ACCUMULATOR_ADJUSTER",
+    "Ruled out",
+    "Copay card not counting"
+   ]
+  ]
+ },
+ "560": {
+  "shouldPay": 102,
+  "headline": "You should pay about $102",
+  "action": "Only $55 of your deductible is left, so after that your preferred brand cost of $47 copay applies. Ask the pharmacist to recheck the claim.",
+  "reasons": [
+   [
+    "DEDUCTIBLE_NOT_MET",
+    "Likely",
+    "Deductible not met yet"
+   ],
+   [
+    "WRONG_NETWORK",
+    "Possible",
+    "Non-preferred or out-of-network pharmacy"
+   ],
+   [
+    "PRIOR_AUTH",
+    "Possible",
+    "Needs prior authorization"
+   ],
+   [
+    "STEP_THERAPY",
+    "Possible",
+    "Step therapy required"
+   ],
+   [
+    "DAW_CODE",
+    "Ruled out",
+    "Brand instead of generic"
+   ],
+   [
+    "NO_COUPON",
+    "Ruled out",
+    "Copay card or lower price not used"
+   ],
+   [
+    "SPECIALTY_RX",
+    "Ruled out",
+    "Specialty drug"
+   ],
+   [
+    "ACCUMULATOR_ADJUSTER",
+    "Ruled out",
+    "Copay card not counting"
+   ]
+  ]
+ },
+ "600": {
+  "shouldPay": 62,
+  "headline": "You should pay about $62",
+  "action": "Only $15 of your deductible is left, so after that your preferred brand cost of $47 copay applies. Ask the pharmacist to recheck the claim.",
+  "reasons": [
+   [
+    "DEDUCTIBLE_NOT_MET",
+    "Likely",
+    "Deductible not met yet"
+   ],
+   [
+    "WRONG_NETWORK",
+    "Possible",
+    "Non-preferred or out-of-network pharmacy"
+   ],
+   [
+    "PRIOR_AUTH",
+    "Possible",
+    "Needs prior authorization"
+   ],
+   [
+    "STEP_THERAPY",
+    "Possible",
+    "Step therapy required"
+   ],
+   [
+    "DAW_CODE",
+    "Ruled out",
+    "Brand instead of generic"
+   ],
+   [
+    "NO_COUPON",
+    "Ruled out",
+    "Copay card or lower price not used"
+   ],
+   [
+    "SPECIALTY_RX",
+    "Ruled out",
+    "Specialty drug"
+   ],
+   [
+    "ACCUMULATOR_ADJUSTER",
+    "Ruled out",
+    "Copay card not counting"
+   ]
+  ]
+ },
+ "615": {
+  "shouldPay": 47,
+  "headline": "You should pay about $47",
+  "action": "Your plan's preferred brand cost is $47 copay. Ask the pharmacist why the claim didn't go through at that price.",
+  "reasons": [
+   [
+    "WRONG_NETWORK",
+    "Possible",
+    "Non-preferred or out-of-network pharmacy"
+   ],
+   [
+    "PRIOR_AUTH",
+    "Possible",
+    "Needs prior authorization"
+   ],
+   [
+    "STEP_THERAPY",
+    "Possible",
+    "Step therapy required"
+   ],
+   [
+    "DEDUCTIBLE_NOT_MET",
+    "Ruled out",
+    "Deductible not met yet"
+   ],
+   [
+    "DAW_CODE",
+    "Ruled out",
+    "Brand instead of generic"
+   ],
+   [
+    "NO_COUPON",
+    "Ruled out",
+    "Copay card or lower price not used"
+   ],
+   [
+    "SPECIALTY_RX",
+    "Ruled out",
+    "Specialty drug"
+   ],
+   [
+    "ACCUMULATOR_ADJUSTER",
+    "Ruled out",
+    "Copay card not counting"
+   ]
+  ]
+ }
+}

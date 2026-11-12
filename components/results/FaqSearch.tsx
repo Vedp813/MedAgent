@@ -48,7 +48,7 @@ export default function FaqSearch() {
             maxLength={200}
             placeholder="e.g. what is coinsurance?"
             enterKeyHint="search"
-            className="h-12 w-full rounded-[12px] border border-line-strong bg-surface-2 px-4 text-base text-ink outline-none placeholder:text-faint focus:border-brand"
+            className="h-12 w-full rounded-control border border-line-strong bg-surface-2 px-4 text-base text-ink placeholder:text-faint"
           />
         </label>
         <Button type="submit" size="sm" className="h-12" loading={progress !== null} aria-label="Search">

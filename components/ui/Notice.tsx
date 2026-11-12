@@ -11,7 +11,7 @@ const TONES = {
 export default function Notice({ tone, children, action }: { tone: keyof typeof TONES; children: React.ReactNode; action?: React.ReactNode }) {
   const t = TONES[tone];
   return (
-    <div role={tone === "danger" ? "alert" : "status"} className={`flex gap-3 rounded-[12px] px-4 py-3 text-[15px] leading-6 ${t.box}`}>
+    <div role={tone === "danger" ? "alert" : "status"} className={`flex gap-3 rounded-control px-4 py-3 text-[15px] leading-6 ${t.box}`}>
       <span className="mt-0.5 shrink-0">{t.icon}</span>
       <div className="min-w-0 flex-1 space-y-2">
         <div>{children}</div>

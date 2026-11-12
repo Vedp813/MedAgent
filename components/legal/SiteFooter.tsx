@@ -9,20 +9,21 @@ import { LogoMark } from "@/components/ui/Logo";
 export default function SiteFooter() {
   if (usePathname() === "/ask") return null;
   return (
-    <footer className="mt-auto px-4 pt-8 pb-[calc(env(safe-area-inset-bottom)+5.5rem)] text-sm text-muted sm:px-6 sm:pb-8 lg:px-10">
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <p className="flex max-w-2xl items-start gap-3">
-          <LogoMark className="mt-0.5 h-6 w-6 shrink-0" />
-          <span>
+    <footer className="mt-auto border-t border-line pt-(--space-2xl) pb-[calc(env(safe-area-inset-bottom)+6rem)] text-sm text-muted sm:pb-(--space-2xl)">
+      <div className="container grid gap-(--space-lg) lg:grid-cols-12 lg:gap-x-(--gap-columns)">
+        <p className="flex items-center gap-(--space-sm) text-lg font-extrabold text-ink lg:col-span-3">
+          <LogoMark className="h-7 w-7 shrink-0" />
+          MedAgent
+        </p>
+        <p className="max-w-[60ch] leading-6 lg:col-span-6">
           MedAgent gives suggestions, not fixed answers. Prices and reasons are estimates. Your insurer and pharmacy decide
           what you pay, so confirm with them. Not medical advice. © 2026 MedAgent
-          </span>
         </p>
-        <nav aria-label="Legal" className="flex shrink-0 gap-1">
-          <Link href="/terms" className="inline-flex h-11 items-center px-2 font-medium text-ink hover:text-brand-ink">
+        <nav aria-label="Legal" className="flex gap-(--space-lg) lg:col-span-3 lg:justify-end">
+          <Link href="/terms" className="inline-flex h-11 items-center font-semibold text-ink hover:text-brand-ink">
             Terms
           </Link>
-          <Link href="/privacy" className="inline-flex h-11 items-center px-2 font-medium text-ink hover:text-brand-ink">
+          <Link href="/privacy" className="inline-flex h-11 items-center font-semibold text-ink hover:text-brand-ink">
             Privacy
           </Link>
         </nav>

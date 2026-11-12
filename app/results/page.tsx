@@ -2,7 +2,7 @@ import { ArrowLeft } from "lucide-react";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
-import ChatDrawer from "@/components/chat/ChatDrawer";
+import ChatDrawer, { AskButton } from "@/components/chat/ChatDrawer";
 import ChatPanel from "@/components/chat/ChatPanel";
 import { ChatProvider } from "@/components/chat/ChatProvider";
 import { PharmacyRowsSkeleton } from "@/components/pharmacy/PharmacyRow";
@@ -30,21 +30,24 @@ export default async function Results({ searchParams }: PageProps<"/results">) {
 
   return (
     <>
-      <main className="mx-auto w-full max-w-7xl px-4 pt-4 pb-44 sm:px-6 sm:pb-24 lg:pt-8">
-        <header className="mb-5">
-          <Link href={checkHref("/", check)} className="inline-flex h-11 items-center gap-1.5 text-sm font-medium text-brand-ink">
-            <ArrowLeft size={16} aria-hidden /> Edit check
-          </Link>
-          <h1 className="font-display text-[clamp(2rem,1.5rem+2vw,3rem)] leading-[1] font-extrabold tracking-[-0.035em] text-ink">
+      <main className="container pt-(--space-md) pb-44 sm:pb-24 lg:pt-(--space-xl)">
+        <header className="mb-(--space-xl)">
+          <div className="flex items-center justify-between gap-(--space-md)">
+            <Link href={checkHref("/", check)} className="inline-flex h-11 items-center gap-1.5 text-sm font-semibold text-brand-ink">
+              <ArrowLeft size={16} aria-hidden /> Edit check
+            </Link>
+            <AskButton />
+          </div>
+          <h1 className="max-w-[24ch] text-(length:--text-display-s) text-ink">
             Why does <span className="capitalize">{check.drug}</span> cost <span className="num">{usd(check.quoted)}</span>?
           </h1>
         </header>
 
-        {/* Answer first. Wide: verdict + reasons in a sticky 420px column | map over the ranked list.
+        {/* Answer first. Wide: verdict + reasons in a 420px column (it flows; an inner scroll hid the reasons) | map over the ranked list.
             Phones (the `contents` wrapper dissolves): verdict → pharmacies → reasons, in one column.
             Each part streams in on its own: verdict, then reasons (same cached lookup), then pharmacies. */}
         <div className="flex flex-col gap-6 lg:grid lg:grid-cols-[420px_1fr] lg:items-start lg:gap-8">
-          <div className="contents lg:sticky lg:top-24 lg:block lg:max-h-[calc(100dvh-7rem)] lg:space-y-6 lg:overflow-y-auto lg:pr-2">
+          <div className="contents lg:block lg:space-y-6">
             <div className="order-1">
               <Suspense key={JSON.stringify(check)} fallback={<VerdictSkeleton />}>
                 <Verdict check={check} />

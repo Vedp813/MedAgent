@@ -6,7 +6,7 @@ export default function Spinner({ className = "" }: { className?: string }) {
 // Placeholder card for anything still loading: says what we're waiting for, not just a gray box.
 export function LoadingCard({ label, hint, className = "h-48" }: { label: string; hint?: string; className?: string }) {
   return (
-    <div role="status" className={`flex flex-col items-center justify-center gap-1 rounded-[16px] border border-line bg-surface p-6 text-center ${className}`}>
+    <div role="status" className={`flex flex-col items-center justify-center gap-1 rounded-card border border-line bg-surface p-6 text-center ${className}`}>
       <span className="flex items-center gap-2 text-[15px] text-ink">
         <Spinner className="text-brand-ink" />
         {label}

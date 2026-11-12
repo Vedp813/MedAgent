@@ -90,7 +90,7 @@ export default function PharmacyFinder({ initial, compact = false, signedIn = tr
     <section className="space-y-3">
       {!compact && (
         <div className="flex flex-col gap-2 sm:flex-row">
-          <button type="button" onClick={locateMe} disabled={!!loading} className={buttonClass("primary")}>
+          <button type="button" onClick={locateMe} disabled={!!loading} className={buttonClass(actionBar ? "secondary" : "primary")}>
             <LocateFixed size={20} aria-hidden /> Use my location
           </button>
           <form action={(f) => load({ zip: String(f.get("zip")) })} className="flex flex-1 gap-2">
@@ -107,7 +107,7 @@ export default function PharmacyFinder({ initial, compact = false, signedIn = tr
               placeholder="or ZIP code"
               defaultValue={start?.zip}
               autoComplete="postal-code"
-              className="num h-12 min-w-0 flex-1 rounded-[12px] border border-line-strong bg-surface-2 px-4 text-base text-ink placeholder:text-faint outline-none focus:border-brand"
+              className="num h-12 min-w-0 flex-1 rounded-control border border-line-strong bg-surface-2 px-4 text-base text-ink placeholder:text-faint"
             />
             <button disabled={!!loading} className={buttonClass("secondary")}>
               Search
@@ -155,7 +155,7 @@ export default function PharmacyFinder({ initial, compact = false, signedIn = tr
 
           {result.pharmacies.length > 0 && (
             <div
-              className={`overflow-hidden rounded-[16px] border border-line ${
+              className={`overflow-hidden rounded-card border border-line ${
                 compact ? "h-56 sm:h-72" : `h-[60dvh] lg:block lg:h-[45vh] ${view === "map" ? "block" : "hidden"}`
               }`}
             >

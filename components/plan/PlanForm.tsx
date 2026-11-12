@@ -13,7 +13,7 @@ import { card } from "@/components/ui/styles";
 
 const api = createApiClient();
 export const input =
-  "num h-12 w-full rounded-[12px] border bg-surface-2 px-4 text-base text-ink placeholder:text-faint outline-none transition focus:border-brand disabled:opacity-50";
+  "num h-12 w-full rounded-control border bg-surface-2 px-4 text-base text-ink placeholder:text-faint disabled:opacity-50";
 
 const inline = input.replace("w-full ", ""); // for controls sharing a row (tier select + amount)
 
@@ -32,7 +32,7 @@ function Confidence({ k, conf, filled }: { k: FieldKey; conf: Confidences; fille
 export function Row({ label, k, conf, unknown, onUnknown, children, filled }: { label: string; k?: FieldKey; conf: Confidences; unknown: boolean; onUnknown: (v: boolean) => void; children: React.ReactNode; filled: boolean }) {
   const lowConfidence = k && conf?.[k] && conf[k]!.value === null && conf[k]!.confidence > 0;
   return (
-    <div className={`space-y-1.5 rounded-[12px] ${lowConfidence ? "bg-amber-soft p-2 -m-2" : ""}`}>
+    <div className={`space-y-1.5 rounded-control ${lowConfidence ? "bg-amber-soft p-2 -m-2" : ""}`}>
       <div className="flex flex-wrap items-center justify-between gap-2">
         <span className="text-sm font-medium text-ink">{label}</span>
         <span className="flex items-center gap-2">

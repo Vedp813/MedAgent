@@ -57,10 +57,10 @@ export default function ScanPlan({ onDone, what = "Your insurance card (front an
         <Progress value={stage.value} label={stage.label} />
       ) : (
         <div className="grid gap-3 sm:grid-cols-2">
-          <button type="button" onClick={() => camera.current?.click()} className="inline-flex h-14 items-center justify-center gap-2 rounded-[12px] bg-brand font-semibold text-on-brand">
+          <button type="button" onClick={() => camera.current?.click()} className="inline-flex h-14 items-center justify-center gap-2 rounded-control bg-brand font-semibold text-on-brand">
             <Camera size={20} aria-hidden /> Take a photo
           </button>
-          <button type="button" onClick={() => picker.current?.click()} className="inline-flex h-14 items-center justify-center gap-2 rounded-[12px] border border-line-strong font-semibold text-ink hover:bg-surface-2">
+          <button type="button" onClick={() => picker.current?.click()} className="inline-flex h-14 items-center justify-center gap-2 rounded-control border border-line-strong font-semibold text-ink hover:bg-surface-2">
             <FileUp size={20} aria-hidden /> Choose a photo or PDF
           </button>
         </div>

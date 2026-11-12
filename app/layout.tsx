@@ -6,10 +6,11 @@ import Navbar from "@/components/nav/Navbar";
 import { getSessionEmail } from "@/lib/supabase/server";
 import "./globals.css";
 
-// Type (2026-10-27, taste-skill direction "One motif"): an American gothic for the interface and headings, a sober
-// transitional serif for reading (home page prose, legal pages). Self-hosted by next/font — no request to Google.
-const franklin = Libre_Franklin({ variable: "--font-franklin", subsets: ["latin"], weight: ["400", "500", "600", "700", "800"] });
-const serif = Source_Serif_4({ variable: "--font-serif", subsets: ["latin"], weight: ["400", "600"], style: ["normal", "italic"] });
+// Type (Hallmark redesign, 2026-11-11): Libre Franklin for headings and the interface (400 / 600 / 800), Source
+// Serif 4 for reading prose only (one role). Self-hosted by next/font — no request to Google.
+// Loaded as the variable font (Turbopack failed to build the static 400/600/800 set); the page uses three weights.
+const franklin = Libre_Franklin({ variable: "--font-franklin", subsets: ["latin"] });
+const serif = Source_Serif_4({ variable: "--font-serif-face", subsets: ["latin"], weight: ["400"] });
 
 export const metadata: Metadata = {
   title: "MedAgent",
@@ -19,8 +20,8 @@ export const metadata: Metadata = {
 
 export const viewport: Viewport = {
   themeColor: [
-    { media: "(prefers-color-scheme: dark)", color: "#070D12" },
-    { media: "(prefers-color-scheme: light)", color: "#F4F5F8" },
+    { media: "(prefers-color-scheme: dark)", color: "#0A1018" },
+    { media: "(prefers-color-scheme: light)", color: "#F8F6F2" },
   ],
   width: "device-width",
   initialScale: 1,

@@ -1,13 +1,12 @@
 "use client";
 
-import { ArrowLeft, Ban, Keyboard, ScanLine } from "lucide-react";
+import { ArrowLeft, Ban, ChevronRight, Keyboard, ScanLine } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { createApiClient } from "@/core/api";
 import type { Extraction } from "@/core/fields";
 import { emptyPlan, NO_INSURANCE, type Plan } from "@/core/plan";
 import Notice from "@/components/ui/Notice";
-import { card } from "@/components/ui/styles";
 import { EobForm } from "./EobSection";
 import PlanForm from "./PlanForm";
 import ScanPlan from "./ScanPlan";
@@ -60,7 +59,7 @@ export default function PlanSetup({ initial, next }: { initial: Plan | null; nex
           {back}
           <Notice tone="info">
             This looks like an EOB, so we&apos;ll save it as one: a dated statement of how much of your deductible you&apos;ve used.{" "}
-            <button type="button" className="font-semibold text-brand-ink underline" onClick={() => setAsEob(false)}>
+            <button type="button" className="font-semibold whitespace-nowrap text-brand-ink underline" onClick={() => setAsEob(false)}>
               It&apos;s my insurance card
             </button>
           </Notice>
@@ -86,21 +85,23 @@ export default function PlanSetup({ initial, next }: { initial: Plan | null; nex
     );
 
   const options = [
-    { icon: ScanLine, title: "Scan my card", body: "Take a photo of your insurance card or Summary of Benefits. Read on your device.", onClick: () => setMode("scan"), primary: true },
+    { icon: ScanLine, title: "Scan my card", body: "Take a photo of your insurance card or Summary of Benefits. Read on your device.", onClick: () => setMode("scan") },
     { icon: Keyboard, title: "Enter it myself", body: "Deductible, copays and preferred pharmacy. Skip anything you don't know.", onClick: () => setMode("manual") },
     { icon: Ban, title: "No insurance", body: "I pay cash. Show me the cheapest way to buy it.", onClick: noInsurance },
   ];
+  // A choice between three: rows parted by hairlines, each one full-width button (no icon tiles).
   return (
     <div className="space-y-3">
-      <ul className="grid gap-3 sm:grid-cols-3">
-        {options.map(({ icon: Icon, title, body, onClick, primary }, i) => (
-          <li key={title} className="rise" style={{ "--i": i } as React.CSSProperties}>
-            <button type="button" onClick={onClick} className={`${card} flex h-full w-full flex-col gap-3 p-5 text-left transition hover:border-brand hover:bg-surface-2 ${primary ? "border-brand" : ""}`}>
-              <span className={`flex h-11 w-11 items-center justify-center rounded-[12px] ${primary ? "bg-brand text-on-brand" : "bg-brand-soft text-brand-ink"}`}>
-                <Icon size={24} aria-hidden />
+      <ul className="divide-y divide-line border-y border-line">
+        {options.map(({ icon: Icon, title, body, onClick }) => (
+          <li key={title}>
+            <button type="button" onClick={onClick} className="group flex w-full items-center gap-(--space-md) py-(--space-lg) text-left hover:bg-surface-2">
+              <Icon size={24} aria-hidden className="shrink-0 text-brand-ink" />
+              <span className="min-w-0 flex-1">
+                <span className="block text-(length:--text-title) font-semibold text-ink">{title}</span>
+                <span className="block text-base leading-6 text-muted">{body}</span>
               </span>
-              <span className="text-lg font-semibold text-ink">{title}</span>
-              <span className="text-[15px] leading-6 text-muted">{body}</span>
+              <ChevronRight size={20} aria-hidden className="shrink-0 text-muted transition-transform duration-(--dur-short) ease-out group-hover:translate-x-1 motion-reduce:transition-none" />
             </button>
           </li>
         ))}

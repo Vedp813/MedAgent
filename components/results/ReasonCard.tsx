@@ -12,7 +12,7 @@ export default function ReasonCard({ reason, status, detail, script, i = 0 }: { 
   return (
     <article id={`reason-${reason}`} className={`${card} rise scroll-mt-24 p-4`} style={{ "--i": i } as React.CSSProperties}>
       <div className="flex gap-3">
-        <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-[12px] bg-surface-2 text-ink">
+        <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-control bg-surface-2 text-ink">
           <Icon size={24} aria-hidden />
         </span>
         <div className="min-w-0 flex-1 space-y-1">
@@ -25,10 +25,10 @@ export default function ReasonCard({ reason, status, detail, script, i = 0 }: { 
       </div>
       <details className="group mt-2">
         <summary className="flex h-11 cursor-pointer list-none items-center gap-1 text-sm font-semibold text-brand-ink [&::-webkit-details-marker]:hidden">
-          What to say <ChevronDown size={16} aria-hidden className="transition group-open:rotate-180" />
+          What to say <ChevronDown size={16} aria-hidden className="transition-transform duration-(--dur-short) ease-out group-open:rotate-180 motion-reduce:transition-none" />
         </summary>
         <div className="space-y-3 pb-1">
-          <div className="rounded-[12px] bg-surface-2 p-3">
+          <div className="rounded-control bg-surface-2 p-3">
             <p className="text-[13px] font-medium text-faint">Say this at the counter</p>
             <p className="mt-1 text-[15px] leading-6 text-ink">“{script}”</p>
           </div>
@@ -44,10 +44,10 @@ export function ReasonsSkeleton() {
     <div role="status" aria-label="Loading reasons" className="space-y-3">
       {[0, 1].map((n) => (
         <div key={n} className={`${card} flex gap-3 p-4`}>
-          <div className="skeleton h-11 w-11 rounded-[12px]" />
+          <div className="skeleton h-11 w-11 rounded-control" />
           <div className="flex-1 space-y-2">
-            <div className="skeleton h-5 w-1/2 rounded-[12px]" />
-            <div className="skeleton h-4 w-full rounded-[12px]" />
+            <div className="skeleton h-5 w-1/2 rounded-control" />
+            <div className="skeleton h-4 w-full rounded-control" />
           </div>
         </div>
       ))}
