@@ -8,7 +8,7 @@ import Field from "@/components/ui/Field";
 import Notice from "@/components/ui/Notice";
 import SubmitButton from "@/components/ui/SubmitButton";
 import { buttonClass, card } from "@/components/ui/styles";
-import { PLAN_TYPE_LABEL, type Plan } from "@/core/plan";
+import { CHAINS, PLAN_TYPE_LABEL, type Plan } from "@/core/plan";
 import { getPlan } from "@/lib/plan/store";
 import { getSessionEmail } from "@/lib/supabase/server";
 
@@ -82,6 +82,22 @@ export default async function Home({ searchParams }: PageProps<"/">) {
               helper="Brand or generic, as it's written on your label."
               defaultValue={value("drug")}
             />
+            <Field
+              label="Pharmacy"
+              name="pharmacy"
+              optional
+              maxLength={60}
+              list="pharmacy-chains"
+              autoComplete="off"
+              placeholder="e.g. CVS"
+              helper="Where you filled it. Lets us check it against your plan's preferred pharmacy."
+              defaultValue={value("pharmacy")}
+            />
+            <datalist id="pharmacy-chains">
+              {CHAINS.map((c) => (
+                <option key={c} value={c} />
+              ))}
+            </datalist>
             <div className="grid gap-(--space-lg) sm:grid-cols-2">
               <Field label="What you were charged" name="quoted" money required max={100000} placeholder="250.00" defaultValue={value("quoted")} />
               <Field

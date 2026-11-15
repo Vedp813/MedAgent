@@ -72,6 +72,37 @@ function rotate(src: HTMLCanvasElement, quarterTurns: number): HTMLCanvasElement
   return c;
 }
 
+// ---- PDF text layer --------------------------------------------------------------------------------------------
+
+type TextItem = { str?: string; transform?: number[] };
+// Text items grouped into rows by their y position, left to right, top to bottom: a table row becomes one line.
+function rowsOf(items: TextItem[]): { y: number; text: string }[] {
+  const rows = new Map<number, { x: number; s: string }[]>();
+  for (const i of items) {
+    const y = Math.round(i.transform![5] / 3) * 3;
+    rows.set(y, [...(rows.get(y) ?? []), { x: i.transform![4], s: i.str! }]);
+  }
+  return [...rows]
+    .sort((a, b) => b[0] - a[0])
+    .map(([y, row]) => ({ y, text: row.sort((a, b) => a.x - b.x).map((r) => r.s).join(" ").replace(/\s+/g, " ").trim() }));
+}
+
+// Every row of a text PDF, such as a plan's drug list (often 100–300 pages). Text layer only, on the device.
+// Returns null when the PDF is a scan (no text layer): the user picks the tier by hand instead.
+export async function readPdfRows(file: Blob, onProgress: (f: number) => void = () => {}, maxPages = 500): Promise<string[] | null> {
+  const pdfjs = await vendor<PdfJs>("/vendor/pdfjs/pdf.min.mjs");
+  pdfjs.GlobalWorkerOptions.workerSrc = "/vendor/pdfjs/pdf.worker.min.mjs";
+  const doc = await pdfjs.getDocument({ data: new Uint8Array(await file.arrayBuffer()) }).promise;
+  const pages = Math.min(doc.numPages, maxPages);
+  const out: string[] = [];
+  for (let n = 1; n <= pages; n++) {
+    const items = (await (await doc.getPage(n)).getTextContent()).items.filter((i) => i.str?.trim() && i.transform);
+    for (const r of rowsOf(items)) out.push(r.text);
+    onProgress(n / pages);
+  }
+  return out.length > pages * 3 ? out : null;
+}
+
 // ---- engine ------------------------------------------------------------------------------------------------------
 
 export function createWebOcr(): OcrEngine & { dispose(): Promise<void> } {
@@ -131,14 +162,7 @@ export function createWebOcr(): OcrEngine & { dispose(): Promise<void> } {
       const items = all.filter((i) => i.str?.trim() && i.transform);
       if (items.length > 5) {
         text += all.map((i) => (i.str ?? "") + (i.hasEOL ? "\n" : "")).join("") + "\n"; // same as unpdf (server parser)
-        const rows = new Map<number, { x: number; s: string }[]>();
-        for (const i of items) {
-          const y = Math.round(i.transform![5] / 3) * 3;
-          rows.set(y, [...(rows.get(y) ?? []), { x: i.transform![4], s: i.str! }]);
-        }
-        for (const [y, row] of [...rows].sort((a, b) => b[0] - a[0])) {
-          lines.push({ text: row.sort((a, b) => a.x - b.x).map((r) => r.s).join(" ").replace(/\s+/g, " ").trim(), confidence: 1, bbox: { x0: 0, y0: -y, x1: 0, y1: -y } });
-        }
+        for (const { y, text } of rowsOf(items)) lines.push({ text, confidence: 1, bbox: { x0: 0, y0: -y, x1: 0, y1: -y } });
         step(1);
         continue;
       }

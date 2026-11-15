@@ -39,7 +39,7 @@ function systemPrompt(check?: Partial<CheckParams>) {
   const today = new Date().toISOString().slice(0, 10);
   const context = check?.drug
     ? `\nThe user is looking at a price check: ${check.drug}${check.product ? ` (${check.product})` : ""}, quantity ${check.qty ?? 30}, ` +
-      `charged $${check.quoted}${check.copay !== undefined ? `, copay on card $${check.copay}` : ", copay unknown"}${check.zip ? `, ZIP ${check.zip}` : ""}.`
+      `charged $${check.quoted}${check.copay !== undefined ? `, copay on card $${check.copay}` : ", copay unknown"}${check.zip ? `, ZIP ${check.zip}` : ""}${check.pharmacy ? `, filled at ${check.pharmacy}` : ""}.`
     : "";
   return `You are MedAgent, a friendly assistant that helps US patients understand prescription costs and their health insurance. Today is ${today}.
 Rules:

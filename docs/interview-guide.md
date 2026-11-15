@@ -1,8 +1,8 @@
 # MedAgent: interview guide
 
-Everything about the project as of November 11, 2026: what it does, how each part works, what changed along the way and why, and the questions you're likely to get, with answers.
+Everything about the project as of November 12, 2026: what it does, how each part works, what changed along the way and why, and the questions you're likely to get, with answers.
 
-Live: https://med-agent-21.vercel.app · 96 tests passing · ~7,200 lines of TypeScript · $0 to run
+Live: https://med-agent-21.vercel.app · 103 tests passing · ~7,200 lines of TypeScript · $0 to run
 
 **Contents:**
 1. [The pitch](#1-the-pitch)
@@ -52,7 +52,7 @@ The navbar is Check · Ask · Pharmacies, plus your plan and account in the user
 
 | Route | Page | What it does | Access |
 |---|---|---|---|
-| `/` | Check (home) | Live hero demo: drag "deductible paid" from $0 to $615 and the real engine's answer moves from $250 to $47. Then the price-check form (drug, amount charged, quantity, copay, ZIP), how it works, the 8 reasons, screenshots, FAQ. | Public |
+| `/` | Check (home) | Live hero: a "corrected receipt" running the real engine on a Part D sample (drag "deductible paid" from $0 to $615 and the answer moves from $250 to $47). Then the price-check form (drug, pharmacy, amount charged, quantity, copay, ZIP), how it works, a 21-second demo video, the 8 reasons, screenshots, FAQ. | Public |
 | `/plan` | Your plan | "Your insurance": scan your card, type it in, or say you have no insurance; "I don't know" on every field. "Your EOBs": list of statements, newest first; the newest one's numbers are used for checks. | Public (signed out = encrypted session cookie) |
 | `/results` | The answer | Verdict first (should pay, source, savings, action), then the 8 reasons with status chips and a copyable counter script, then pharmacies on a map. "Ask about this" opens the chat in a drawer. | Sign-in |
 | `/ask` | Chat | Streaming chat with tools; shows price cards and a pharmacy map inside replies; cites sources [1], [2]; remembers the last conversation. | Sign-in · 30 msgs/day |
@@ -218,7 +218,7 @@ MiniLM (`all-MiniLM-L6-v2`) is a small embedding model: it turns text into 384 n
 | Maps | Leaflet + react-leaflet + OSM tiles | Google Maps needs a credit card |
 | Validation | Zod 4 | All API input and all LLM tool arguments |
 | PDF on server | unpdf | Legacy EOB path and RAG ingestion |
-| Tests | Vitest 5 (96 tests, 13 files, ~1 s) | Fast; runs the same `core/` code as the app |
+| Tests | Vitest 5 (103 tests, 14 files, ~1 s) | Fast; runs the same `core/` code as the app |
 | Icons / type | lucide-react; Libre Franklin + Source Serif 4 | Interface font plus a reading font for answers |
 | Mobile | Installable PWA | Same code, no app store |
 
@@ -241,6 +241,7 @@ Interviewers like hearing what you changed your mind about.
 | Oct 23–26 | **The rebuild:** new `core/` package; on-device scanning (Tesseract, pdf.js, MiniLM); new engine with one verdict object and Likely/Possible/Ruled out; knowledge base with local vectors; encrypted plan storage; card and EOBs stored separately (newest EOB wins); Terms + Privacy; tab switching fixed (~15 ms feedback). |
 | Oct 27 | **Redesign "one motif":** the capsule from the logo as the design language; orange + blue-black palette (contrast ≥ 4.5:1); theme toggle; Libre Franklin + Source Serif 4; motion off under reduced motion; `/dashboard` → `/ask` and `/account` (308 redirects); live hero demo running the real engine. |
 | Early Nov | README, `.env.example`, and a three-lens business review (2 fund-if, 1 pass, 4.3/10). |
+| Nov 11–12 | **Redesign "the corrected receipt" (replaces the capsule look):** a restrained look on off-white paper (blue-black in dark mode) with orange only on the main button, focus rings and the "should pay" figure. The home hero and the results verdict are the same object: a ruled list with "Charged at the counter" struck through and "You should pay about" set large. Shared tokens (`app/tokens.css`), a 12-column container, CSS-only scroll reveals, a 21-second demo video on the home page. |
 
 ### Decisions you reversed
 
@@ -264,7 +265,7 @@ Interviewers like hearing what you changed your mind about.
 
 | Number | What it is |
 |---|---|
-| 96 | tests in 13 files, ~1 s |
+| 103 | tests in 14 files, ~1 s |
 | 8 / 3 / 11 | reasons / statuses / verdict kinds |
 | 0.6 | similarity bar for both fields and RAG |
 | 384 / 768 | MiniLM vs Gemini embedding dimensions |
@@ -287,7 +288,7 @@ Interviewers like hearing what you changed your mind about.
 Say these before you're asked; it builds trust. The biggest gap: **the app doesn't yet have the data that decides most bills.** It has no per-pharmacy retail prices, no plan formulary and no network status, so many answers end as "Possible" or "it depends", and "find cheaper pharmacies" is really "nearest pharmacies" today.
 
 - **Prices:** Cost Plus Drugs (free, generics) behind the same pricing interface; GoodRx if approved (it's also a competitor, so have a plan B).
-- **Plan data:** Medicare Part D formulary files from CMS, so tiers aren't assumed "preferred".
+- **Plan data:** done for one drug at a time (Nov 14): the user can check the drug against their plan's drug list (formulary) PDF on the results page. It's read on the device, the matching row gives the real tier and the PA / ST codes, and prior authorization can now be **Likely** when the list requires it. Next: Medicare Part D formulary files from CMS, so Medicare users don't need the PDF.
 - **Answer first:** show the verdict without login; ask to sign up only to save it.
 - **Measure the definite-answer rate:** on ~20 realistic bills, how many end in a dollar figure vs "it depends".
 - **Privacy:** stop storing card IDs, move check details out of the URL, move the legacy EOB table to encrypted storage.
@@ -350,11 +351,14 @@ Each reason has rules over the user's numbers. Data proves it → Likely; data r
 **How do you stop the headline from contradicting the "should pay" number?**
 One verdict object produces the headline, the amount and the action, and every test asserts they agree.
 
+**How does the "wrong pharmacy" reason work?**
+The check form and the chat ask (optionally) which pharmacy you used. Both that name and the plan's preferred pharmacy are matched to one of 15 chains (`chainOf()` in `core/plan.ts`). Same chain → Ruled out; different chains → Likely, and the verdict suggests filling at the preferred one; either unknown (or an independent pharmacy outside the list) → Possible. Network status itself isn't known, because OpenStreetMap has no insurance data. Until Nov 14 the form had no pharmacy field, so this reason could only ever be Possible; adding it was a one-field fix.
+
 **What happens when the user has no plan saved?**
 The verdict is `need_plan` or `depends_on_deductible` (what you'd pay if the deductible is met). The copay typed into the form fills the plan's cost when nothing is saved.
 
 **How is it tested?**
-Vitest fixtures: deductible not met, non-preferred pharmacy, copay card, cash cheaper, Part D, unknown deductible, no insurance, OOP met, no plan, mock prices never recommended, tolerance, determinism. 96 tests in the project run in about a second.
+Vitest fixtures: deductible not met, non-preferred pharmacy, copay card, cash cheaper, Part D, unknown deductible, no insurance, OOP met, no plan, mock prices never recommended, tolerance, determinism. 103 tests in the project run in about a second.
 
 **How would you add a ninth reason?**
 Add it to `reasons.json` (template + counter script), add its rule in `diagnose.ts`, add a fixture test, rebuild vectors with `npm run build:kb`. A test checks each reason's question retrieves its own entry first.
@@ -448,7 +452,7 @@ An encrypted httpOnly session cookie. `/api/plan` is the one API route that work
 ### Frontend and design
 
 **How did you approach the design?**
-One motif: the capsule from the logo, half solid and half outline, for the gap between what you paid and what you should pay. Capsule buttons, a round-ended hero, a capsule slider thumb. Rules: no gradients, no resting shadows, every text/background pair ≥ 4.5:1.
+Two passes. The first used the capsule from the logo everywhere. The second, current one is more restrained and built around one signature object, "the corrected receipt": the counter price struck through and "You should pay about" set large. It's the same component in the home hero (running the real engine live) and on the results page, so the demo is the product. Orange appears only on the main button, focus rings and the "should pay" figure. Every text/background pair is ≥ 4.5:1 in both themes, and all colors and sizes come from one token file.
 
 **Mobile?**
 Mobile first: bottom tab bar, ≥ 44 px touch targets, key actions in a sticky bar, no horizontal scroll at 360 px, installable PWA.

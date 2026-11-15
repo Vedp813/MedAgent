@@ -56,7 +56,9 @@
       "possible_unknown": "If the plan rejected the claim for prior authorization, you'd be charged the full price. We can't see claim rejections, so ask the pharmacist.",
       "ruled_out_matches": "Your price matches your plan's {tierLabel} cost, so the claim went through.",
       "ruled_out_matches_deductible": "Your deductible explains this price (you have {deductibleRemaining} left to pay), so a rejected claim isn't needed to explain it.",
-      "ruled_out_no_insurance": "Without insurance there's no prior authorization."
+      "ruled_out_no_insurance": "Without insurance there's no prior authorization.",
+      "likely_drug_list": "Your plan's drug list says {drug} needs prior authorization. Until your doctor gets it approved, the claim is rejected and you're charged the full price.",
+      "ruled_out_drug_list": "Your plan's drug list doesn't require prior authorization for {drug}."
     },
     "script": "Was my insurance claim rejected? What's the rejection code? If it needs prior authorization, can you send the request to my doctor?"
   },
@@ -73,7 +75,9 @@
       "ruled_out_generic": "Step therapy rarely applies to a generic like {drug}.",
       "ruled_out_matches": "Your price matches your plan's {tierLabel} cost, so the claim went through.",
       "ruled_out_matches_deductible": "Your deductible explains this price (you have {deductibleRemaining} left to pay), so a rejected claim isn't needed to explain it.",
-      "ruled_out_no_insurance": "Without insurance there's no step therapy."
+      "ruled_out_no_insurance": "Without insurance there's no step therapy.",
+      "likely_drug_list": "Your plan's drug list says {drug} has step therapy: the plan wants you to try a cheaper drug first, and rejects the claim until you have.",
+      "ruled_out_drug_list": "Your plan's drug list shows no step therapy for {drug}."
     },
     "script": "Did my plan reject this for step therapy? Which drug does it want me to try first?"
   },

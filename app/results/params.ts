@@ -10,6 +10,8 @@ export const CheckParams = z.object({
   quoted: Money, // what the pharmacy charged
   copay: Money.optional(), // copay printed on the insurance card
   zip: z.string().regex(/^\d{5}$/).optional(),
+  pharmacy: z.string().trim().max(60).optional(), // where it was filled, matched to the plan's preferred chain
+
   product: z.string().max(120).optional(), // exact NADAC description once the user picks a strength
 });
 export type CheckParams = z.infer<typeof CheckParams>;

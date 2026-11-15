@@ -231,8 +231,18 @@ File: `core/diagnose.ts` — pure TypeScript, no AI, no I/O. `diagnose(plan, dru
   (`PharmacyPrice`, `sample: true` = mock, never recommended). NADAC is `drug.fairPrice`, shown only as a
   "Fair-price reference". Copay cards fire only for commercial plans; ruled out for Medicare/Medicaid; Possible when
   the plan type is unknown; only `verified` entries with a printed amount set a price.
-- Tier: specialty → generic → preferred brand → non-preferred. ponytail: without the plan's formulary a brand is
-  assumed "preferred" (Part D formulary data, Phase 5, fixes this).
+- Tier: the plan's drug list decides when the user added this drug from it (`DrugInfo.coverage`, from `Plan.drugs`);
+  otherwise specialty → generic → preferred brand → non-preferred, and a brand is assumed "preferred".
+- Drug list (formulary), added 2026-11-14: on /results, `DrugListCheck` reads the plan's drug-list PDF **on the device**
+  (`readPdfRows` in `lib/web/ocr.ts`, text layer only, up to 500 pages; scans → pick by hand), `core/formulary.ts` finds
+  the drug's rows (tier number, PA, ST; strengths like "5 MG" are never a tier), maps the number with the list's legend
+  or the usual Part D / commercial layout, the user picks the row or sets the tier, and it's saved on the plan as
+  `drugs: [{generic, brand, tier, priorAuth, stepTherapy}]` (encrypted with the card; PUT /api/plan keeps it when the
+  card is re-saved). A drug list is the same for everyone on a plan: no personal data. Engine: known tier replaces the
+  guess; PA / ST listed + price not explained → **Likely** (`likely_drug_list`), not listed → Ruled out. 7 tests.
+  Checked 2026-11-14 on two real 2026 Part D lists (Florida Blue 151 pages, 1.5 s; Peoples Health 131 pages): right tier
+  and PA for Eliquis, Jardiance, Ozempic, Lantus, atorvastatin. Neither list names its tiers in a legend (only prices per
+  tier) and Florida Blue has 6 tiers, so the fallback mapping is a guess the user confirms. The chat paperclip is EOBs only.
 - The form's "copay on your card" fills the plan's cost for this drug when the saved plan doesn't have one
   (`withFormCopay`).
 - Tests: `core/diagnose.test.ts` — 12 (deductible not met, non-preferred pharmacy, copay card, cash cheaper,
@@ -448,7 +458,10 @@ File: `lib/services/PharmacyService.ts` (server-only), exposed as `GET /api/phar
 
 ## Price check flow (Phases 6–7)
 
-1. `/` (public): drug, amount charged, quantity, copay on card (optional), ZIP (optional). A GET form → `/results?...`.
+1. `/` (public): drug, pharmacy (optional, `<datalist>` of `CHAINS`), amount charged, quantity (pre-filled 30, unlike the
+   chat, which must ask), copay on card (optional), ZIP (optional). A GET form → `/results?...`. The pharmacy is matched to
+   the plan's preferred pharmacy with `chainOf()` (15 chains); a name outside the list stays "unknown" (Possible).
+   The chat's `check_my_price` takes the same optional `pharmacy`.
 2. Visible logged out (2026-10-21): `/` and `/pharmacies`, with the full Navbar (Check · Ask · Pharmacies + Log in).
    Every *result* needs login: `/results`, `/ask` and `/account` (proxy.ts → `/login?next=<full URL>`, so the filled-in
    check comes back), and a pharmacy search (`/api/pharmacies` is 401; `PharmacyFinder signedIn={false}` sends the

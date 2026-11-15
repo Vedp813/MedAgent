@@ -28,6 +28,17 @@ export const TIER_LABEL: Record<Tier, string> = {
   specialty: "Specialty",
 };
 
+// One drug as the plan's drug list (formulary) shows it. A drug list is the same for everyone on the plan, so it
+// carries no personal data. Replaces the engine's guess ("a brand is a preferred brand") for this drug.
+export const DrugCoverage = z.object({
+  generic: z.string().trim().toLowerCase().min(2).max(80), // RxNorm generic name, e.g. "apixaban"
+  brand: z.boolean(), // the brand product (Eliquis) or the generic (apixaban): drug lists rank them separately
+  tier: z.enum(TIERS),
+  priorAuth: z.boolean().nullable(), // null = the drug list didn't say
+  stepTherapy: z.boolean().nullable(),
+});
+export type DrugCoverage = z.infer<typeof DrugCoverage>;
+
 export const Plan = z.object({
   planType: PlanType.nullable(),
   planName: z.string().trim().min(1).max(120).nullable(),
@@ -44,8 +55,18 @@ export const Plan = z.object({
   tiers: z.object({ generic: TierCost.nullable(), preferredBrand: TierCost.nullable(), nonPreferredBrand: TierCost.nullable(), specialty: TierCost.nullable() }),
   preferredPharmacy: z.string().trim().min(1).max(60).nullable(),
   source: z.enum(["scan", "manual", "none"]),
+  drugs: z.array(DrugCoverage).max(100).optional(), // from the plan's drug list, added per drug on the results page
 });
 export type Plan = z.infer<typeof Plan>;
+
+export const coverageFor = (plan: Plan | null, generic: string, brand: boolean) =>
+  plan?.drugs?.find((d) => d.generic === generic.toLowerCase() && d.brand === brand) ?? null;
+
+// Add or replace one drug's coverage (same generic + brand/generic) on the plan.
+export const withCoverage = (plan: Plan, c: DrugCoverage): Plan => ({
+  ...plan,
+  drugs: [...(plan.drugs ?? []).filter((d) => !(d.generic === c.generic && d.brand === c.brand)), c],
+});
 
 export const EMPTY_TIERS: Plan["tiers"] = { generic: null, preferredBrand: null, nonPreferredBrand: null, specialty: null };
 

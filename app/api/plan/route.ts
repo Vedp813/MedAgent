@@ -13,7 +13,9 @@ export async function GET() {
 export async function PUT(request: NextRequest) {
   const body = Plan.safeParse(await request.json().catch(() => null));
   if (!body.success) return NextResponse.json({ error: "Some plan details aren't valid" }, { status: 400 });
-  return NextResponse.json(await saveCard(body.data));
+  // A re-scanned or re-typed card doesn't carry the drug-list entries; keep the ones already saved.
+  const drugs = body.data.drugs ?? (await getCard())?.drugs;
+  return NextResponse.json(await saveCard({ ...body.data, ...(drugs && { drugs }) }));
 }
 
 export async function DELETE() {

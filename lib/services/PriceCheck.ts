@@ -2,7 +2,7 @@ import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { diagnose, type DrugInfo, type PharmacyPrice } from "@/core/diagnose";
 import { copayCardFor } from "@/core/knowledge";
-import { emptyPlan, type Plan } from "@/core/plan";
+import { coverageFor, emptyPlan, type Plan } from "@/core/plan";
 import { strengthOf } from "@/lib/drugs";
 import type { DrugLookup, DrugProduct } from "@/lib/services/DrugPricingService";
 
@@ -40,7 +40,7 @@ export async function latestPlan(supabase: SupabaseClient): Promise<EobPlan | nu
   };
 }
 
-export function drugInfoFor(lookup: DrugLookup, product: DrugProduct): DrugInfo {
+export function drugInfoFor(lookup: DrugLookup, product: DrugProduct, plan: Plan | null = null): DrugInfo {
   const brand = product.isBrand ? (lookup.brandNames.find((b) => product.description.toUpperCase().startsWith(b.toUpperCase())) ?? lookup.brandNames[0] ?? null) : null;
   return {
     name: product.description,
@@ -50,6 +50,7 @@ export function drugInfoFor(lookup: DrugLookup, product: DrugProduct): DrugInfo 
     isSpecialty: product.isSpecialty,
     fairPrice: product.estimatedCashPrice, // NADAC + typical fee: a fair-price reference, never "what you pay"
     copayCard: product.isBrand ? copayCardFor([...(brand ? [brand] : []), product.description]) : null,
+    coverage: coverageFor(plan, lookup.genericName, product.isBrand), // from the plan's drug list, if the user added it
   };
 }
 
@@ -58,7 +59,7 @@ export function drugInfoFor(lookup: DrugLookup, product: DrugProduct): DrugInfo 
 export function withFormCopay(plan: Plan | null, drug: DrugInfo, copay: number | undefined): Plan | null {
   if (copay === undefined) return plan;
   const p = plan ?? emptyPlan("manual");
-  const tier = drug.isSpecialty ? "specialty" : drug.isBrand ? "preferredBrand" : "generic";
+  const tier = drug.coverage?.tier ?? (drug.isSpecialty ? "specialty" : drug.isBrand ? "preferredBrand" : "generic");
   if (p.tiers[tier]) return p;
   return { ...p, tiers: { ...p.tiers, [tier]: { kind: "copay", amount: copay } } };
 }
@@ -70,7 +71,7 @@ export function checkPrice(
   check: { quoted: number; copay?: number; pharmacy?: string | null },
   prices: PharmacyPrice[] = [],
 ) {
-  const drug = drugInfoFor(lookup, product);
+  const drug = drugInfoFor(lookup, product, plan);
   const effective = withFormCopay(plan, drug, check.copay);
   return { drug, plan: effective, d: diagnose(effective, drug, { amount: check.quoted, pharmacy: check.pharmacy ?? null }, prices) };
 }

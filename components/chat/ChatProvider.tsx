@@ -121,7 +121,8 @@ export function ChatProvider({
     if ("error" in result) {
       setStatus(null);
       setMessages((ms) => ms.slice(0, -1));
-      setError(result.error);
+      // The paperclip reads EOBs only. A drug list (formulary) is read on the device from a price check's results.
+      setError(`${result.error} The paperclip reads EOBs. For your plan's drug list, run a price check and use "Check my drug list" on the results.`);
     } else {
       updateLast((m) => ({ ...m, attachment: { name: file.name, fields: result.fields } }));
       await stream("I just uploaded my EOB. Briefly explain my plan details and where I stand on my deductible and out-of-pocket max.");

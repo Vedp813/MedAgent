@@ -12,6 +12,7 @@ export type DrugInfo = {
   isSpecialty: boolean;
   fairPrice: number | null; // NADAC-based reference for this quantity — shown as a reference, never as what the user pays
   copayCard: CopayCardEntry | null;
+  coverage?: { tier: Tier; priorAuth: boolean | null; stepTherapy: boolean | null } | null; // from the plan's drug list
 };
 
 export type Quote = { amount: number; pharmacy?: string | null } | null;
@@ -57,10 +58,14 @@ const tierText = (c: TierCost) => (c.kind === "copay" ? `${usd(c.amount)} copay`
 // "Above" only beyond max($1, 5%), so cents of rounding never trigger a finding.
 const tolerance = (price: number) => Math.max(1, price * 0.05);
 
-// Which tier this fill probably lands on. ponytail: without the plan's formulary we assume a brand is "preferred";
-// the reasons say so when it matters. Add formulary lookup (Part D files, phase 5) to know for sure.
+// Which tier this fill lands on. The plan's drug list (if the user added this drug from it) decides; otherwise
+// ponytail: we assume a brand is "preferred". Part D formulary files from CMS would remove the guess for Medicare.
 function tierFor(plan: Plan, drug: DrugInfo): { tier: Tier; cost: TierCost } | null {
   const t = plan.tiers;
+  if (drug.coverage) {
+    const cost = t[drug.coverage.tier];
+    return cost ? { tier: drug.coverage.tier, cost } : null; // known tier, unknown cost for it: can't price
+  }
   if (drug.isSpecialty && t.specialty) return { tier: "specialty", cost: t.specialty };
   if (!drug.isBrand) return t.generic ? { tier: "generic", cost: t.generic } : null;
   if (t.preferredBrand) return { tier: "preferredBrand", cost: t.preferredBrand };
@@ -210,9 +215,13 @@ export function diagnose(plan: Plan | null, drug: DrugInfo, quote: Quote, pharma
   else add("DAW_CODE", "Likely", "likely");
 
   // 4–5. Rejected claim: prior authorization / step therapy
+  // The plan's drug list is evidence: it says whether this drug needs prior authorization or step therapy.
   for (const id of ["PRIOR_AUTH", "STEP_THERAPY"] as const) {
+    const listed = id === "PRIOR_AUTH" ? drug.coverage?.priorAuth : drug.coverage?.stepTherapy;
     if (noInsurance) add(id, "Ruled out", "ruled_out_no_insurance");
-    else if (id === "STEP_THERAPY" && !drug.isBrand) add(id, "Ruled out", "ruled_out_generic");
+    else if (listed === false) add(id, "Ruled out", "ruled_out_drug_list");
+    else if (listed === true && !matchesTier && !deductibleExplains) add(id, "Likely", "likely_drug_list");
+    else if (id === "STEP_THERAPY" && !drug.isBrand && listed !== true) add(id, "Ruled out", "ruled_out_generic");
     else if (matchesTier) add(id, "Ruled out", "ruled_out_matches");
     else if (chargedFull) add(id, "Possible", "possible_charged_full");
     else if (deductibleExplains) add(id, "Ruled out", "ruled_out_matches_deductible");

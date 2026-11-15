@@ -8,8 +8,9 @@ import { PriceChip, StatusChip } from "@/components/ui/Chip";
 import CopyButton from "@/components/ui/CopyButton";
 import Notice from "@/components/ui/Notice";
 import { card } from "@/components/ui/styles";
-import { PLAN_TYPE_LABEL } from "@/core/plan";
-import type { DrugLookup } from "@/lib/services/DrugPricingService";
+import DrugListCheck from "@/components/results/DrugListCheck";
+import { coverageFor, PLAN_TYPE_LABEL, type Plan, type Tier } from "@/core/plan";
+import type { DrugLookup, DrugProduct } from "@/lib/services/DrugPricingService";
 import { getCheckResult } from "./data";
 import { checkHref, type CheckParams } from "./params";
 
@@ -54,6 +55,7 @@ export async function Verdict({ check }: { check: CheckParams }) {
           {savedPlan ? "Edit plan" : "Add plan"}
         </Link>
       </p>
+      {plan?.planType !== "none" && <DrugListCheck {...drugListProps(r.lookup, product, plan)} />}
       {/* Phones: a quick summary of what's Likely / Possible; the full cards come after the pharmacies. */}
       {open.length > 0 && (
         <nav aria-label="Why" className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1 lg:hidden">
@@ -167,6 +169,22 @@ export async function Reasons({ check }: { check: CheckParams }) {
       </div>
     </section>
   );
+}
+
+// What the drug-list panel needs: which names to look for, and the engine's tier guess it replaces.
+function drugListProps(lookup: DrugLookup, product: DrugProduct, plan: Plan | null) {
+  const brand = product.isBrand ? (lookup.brandNames.find((b) => product.description.toUpperCase().startsWith(b.toUpperCase())) ?? lookup.brandNames[0] ?? null) : null;
+  return {
+    generic: lookup.genericName,
+    isBrand: product.isBrand,
+    name: brand ?? lookup.genericName,
+    include: brand ? [brand] : [lookup.genericName],
+    exclude: brand ? [] : lookup.brandNames,
+    strength: product.description,
+    planType: plan?.planType ?? null,
+    assumed: (product.isSpecialty ? "specialty" : product.isBrand ? "preferredBrand" : "generic") as Tier,
+    current: coverageFor(plan, lookup.genericName, product.isBrand),
+  };
 }
 
 function StrengthPicker({ lookup, check }: { lookup: DrugLookup; check: CheckParams }) {

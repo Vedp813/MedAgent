@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { diagnose, usd, type Diagnosis } from "./diagnose.ts";
-import { FIXTURES, plan } from "./fixtures/diagnosis.ts";
+import { diagnose, usd, type Diagnosis, type DrugInfo } from "./diagnose.ts";
+import { FIXTURES, LIPITOR, plan } from "./fixtures/diagnosis.ts";
 import { REASON_IDS } from "./knowledge.ts";
 
 const run = (f: (typeof FIXTURES)[keyof typeof FIXTURES]) => diagnose(f.plan, f.drug, f.quote, "prices" in f ? f.prices : []);
@@ -134,5 +134,35 @@ describe("diagnose edge cases", () => {
 
   it("is deterministic", () => {
     expect(run(FIXTURES.copayCardAvailable)).toEqual(run(FIXTURES.copayCardAvailable));
+  });
+});
+
+// The plan's drug list (formulary) replaces the tier guess and is evidence for prior authorization / step therapy.
+describe("drug list coverage", () => {
+  const p = plan({
+    planType: "commercial",
+    deductibleTotal: 0,
+    tiers: { generic: null, preferredBrand: { kind: "copay", amount: 40 }, nonPreferredBrand: { kind: "copay", amount: 80 }, specialty: null },
+  });
+  const listed = (c: NonNullable<DrugInfo["coverage"]>): DrugInfo => ({ ...LIPITOR, coverage: c });
+
+  it("without a drug list a brand is assumed preferred; with one, its tier is used", () => {
+    const guessed = diagnose(p, LIPITOR, { amount: 80 });
+    expect(guessed.verdict).toMatchObject({ kind: "plan_cost", shouldPay: 40 });
+    const d = diagnose(p, listed({ tier: "nonPreferredBrand", priorAuth: null, stepTherapy: null }), { amount: 80 });
+    expectConsistent(d, 80);
+    expect(d.verdict).toMatchObject({ kind: "plan_cost_ok", shouldPay: 80 });
+  });
+
+  it("prior authorization on the drug list + charged full price → Likely", () => {
+    const d = diagnose(p, listed({ tier: "preferredBrand", priorAuth: true, stepTherapy: false }), { amount: 250 });
+    expectConsistent(d, 250);
+    expect(status(d, "PRIOR_AUTH")).toMatchObject({ status: "Likely", text: expect.stringContaining("drug list says") });
+    expect(status(d, "STEP_THERAPY")).toMatchObject({ status: "Ruled out", text: expect.stringContaining("no step therapy") });
+  });
+
+  it("prior authorization listed but the price matches the tier → the claim went through", () => {
+    const d = diagnose(p, listed({ tier: "preferredBrand", priorAuth: true, stepTherapy: null }), { amount: 40 });
+    expect(status(d, "PRIOR_AUTH").status).toBe("Ruled out");
   });
 });

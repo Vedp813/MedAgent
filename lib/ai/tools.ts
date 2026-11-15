@@ -92,9 +92,10 @@ export const TOOLS = {
       quoted_price: Money.describe("What the pharmacy charged, in USD"),
       copay: Money.optional().describe("Flat copay printed on the insurance card, if the user knows it"),
       quantity: Quantity,
+      pharmacy: z.string().max(60).optional().describe('Pharmacy where it was filled, e.g. "CVS", only if the user said'),
     }),
     label: "Checking your price",
-    async run({ drug_name, product_description, quoted_price, copay, quantity }, ctx) {
+    async run({ drug_name, product_description, quoted_price, copay, quantity, pharmacy }, ctx) {
       const lookup = await lookupDrug(drug_name, quantity);
       if (!lookup) return { found: false };
       const product = lookup.products.find((p) => p.description.toLowerCase() === product_description.toLowerCase());
@@ -102,7 +103,7 @@ export const TOOLS = {
 
       const saved = ctx.tier === "plus" ? await getPlan() : null; // deductible engine = Plus
       await ctx.supabase.from("audit_log").insert({ action: "DRUG_SEARCH" });
-      const { d } = checkPrice(lookup, product, saved, { quoted: quoted_price, copay });
+      const { d } = checkPrice(lookup, product, saved, { quoted: quoted_price, copay, pharmacy });
       // The engine's one verdict + the reasons: the model explains these, it never adds its own.
       return {
         planOnFile: saved !== null,

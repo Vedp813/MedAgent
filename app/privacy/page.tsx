@@ -26,15 +26,16 @@ export default function PrivacyPage() {
           </li>
           <li>
             <strong>Your insurance:</strong> the plan details you save, such as plan type and name, deductible,
-            out-of-pocket maximum, copays, preferred pharmacy and, only if you enter them, card IDs (member, group, Rx
-            numbers).
+            out-of-pocket maximum, copays, preferred pharmacy, the tier of drugs you check against your plan&apos;s drug list
+            and, only if you enter them, card IDs (member, group, Rx numbers). Your plan&apos;s drug list itself is read on your
+            device and never uploaded.
           </li>
           <li>
             <strong>Your EOBs:</strong> for each statement you add, only its date and the deductible and out-of-pocket
             amounts. We don&apos;t keep the document itself.
           </li>
           <li>
-            <strong>Price checks:</strong> the drug, quantity, price you were quoted, copay and ZIP code you enter. These
+            <strong>Price checks:</strong> the drug, quantity, price you were quoted, copay, ZIP code and pharmacy you enter. These
             appear in the page address, so they can stay in your browser history.
           </li>
           <li>

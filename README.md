@@ -18,8 +18,10 @@ It's not a coupon site. It's an insurance explainer, and the pharmacy counter is
 
 - **Add your plan.** Scan your insurance card or an EOB (Explanation of Benefits) on your phone, or type the numbers
   in. "I don't know" is fine for any field.
-- **Enter the drug** and the price you were charged.
+- **Enter the drug**, the price you were charged and, optionally, the pharmacy you used.
 - **Get a verdict:** what you should pay, where that number comes from, and how much you'd save.
+- **Check the drug against your plan's drug list** (formulary PDF, read on your device) so the tier and any prior
+  authorization or step therapy come from your plan instead of a guess.
 - **See the 8 reasons** your price can be wrong, each marked **Likely**, **Possible** or **Ruled out**, explained with
   your own numbers.
 - **Get the sentence to say** at the counter (one tap to copy).
@@ -83,7 +85,7 @@ Unknown numbers make a reason **Possible**, never assumed. A missing deductible 
 - **Logs never contain plan fields;** errors are logged without them. The chat removes things that look like SSNs,
   emails, phone numbers and member IDs before a message is saved or sent to the AI.
 - **No ads, no trackers, no data sales.** You can download or delete everything from **Account**.
-- **Not yet done:** a price check's details (drug, price, quantity, copay, ZIP) are still in the results page URL.
+- **Not yet done:** a price check's details (drug, price, quantity, copay, ZIP, pharmacy) are still in the results page URL.
 - MedAgent is a free beta and **not HIPAA-covered**: please use sample documents, not your real EOB.
 
 Full details: [/privacy](https://med-agent-21.vercel.app/privacy).
@@ -161,7 +163,7 @@ npm run lint
 
 ## Testing
 
-`npm test` runs **96 tests** in 13 files with Vitest. The embedding tests use the real model, which downloads once
+`npm test` runs **103 tests** in 14 files with Vitest. The embedding tests use the real model, which downloads once
 (~23 MB) on the first run.
 
 - **Rules engine** (`core/diagnose.test.ts`): deductible not met, non-preferred pharmacy, copay card, cash cheaper,
